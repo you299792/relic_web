@@ -121,6 +121,9 @@ export interface NewItem {
   note?: string
   tags?: string[]
   collectionId?: string | null
+  /** The site's name and picture, when saving an article from Discover. */
+  source?: string
+  image?: string | null
 }
 
 /** The row for a new link or note. Files are added with their upload. */
@@ -132,7 +135,8 @@ function newItemRow(input: NewItem): ItemRow {
     type: meta?.type ?? input.category,
     title: input.title,
     // The same defaults the app gives a new item
-    source: meta?.source ?? (input.category === 'note' ? 'Quick Note' : 'Web'),
+    source: input.source ?? meta?.source ?? (input.category === 'note' ? 'Quick Note' : 'Web'),
+    image: input.image,
     url: input.url,
     note: input.note,
     tags: input.tags?.length ? input.tags : [input.category],

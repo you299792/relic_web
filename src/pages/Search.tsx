@@ -1,5 +1,6 @@
 import { Search as SearchIcon } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import Discover from '../components/Discover'
 import ItemGrid from '../components/ItemGrid'
 import Page from '../components/Page'
 import { useLibrary } from '../data/library'
@@ -74,6 +75,7 @@ export default function Search() {
           </>
         )
       )}
+      {!loading && !error && <Discover query={query} />}
     </Page>
   )
 }
