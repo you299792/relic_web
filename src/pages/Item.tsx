@@ -47,9 +47,11 @@ function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
   }
 
   return (
-    <Page title="Edit item" subtitle={item.title}>
-      <ItemForm initial={before} submitLabel="Save changes" onSubmit={save} onCancel={onDone} />
-    </Page>
+    <div className="mx-auto max-w-5xl">
+      <Page title="Edit item" subtitle={item.title}>
+        <ItemForm initial={before} submitLabel="Save changes" onSubmit={save} onCancel={onDone} />
+      </Page>
+    </div>
   )
 }
 

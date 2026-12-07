@@ -11,7 +11,7 @@ const ICON_COLORS = { link: 'text-indigo-500', note: 'text-amber-500', file: 'te
 /** "report.pdf" gives "PDF". */
 const extension = (name?: string | null) => /\.([a-z0-9]{1,5})$/i.exec(name ?? '')?.[1].toUpperCase() ?? 'FILE'
 
-function ItemCard({ item }: { item: RelicItem }) {
+export function ItemCard({ item }: { item: RelicItem }) {
   const Icon = ICONS[item.category] ?? FileText
   // A link's preview is on the web; a picked thumbnail or a picture file is in the account
   const stored = useSignedUrl(item.image ? null : (item.thumbnailPath ?? (item.type === 'image' ? item.filePath : null)))

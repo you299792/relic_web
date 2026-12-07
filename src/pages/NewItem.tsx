@@ -53,15 +53,17 @@ export default function NewItem() {
   }
 
   return (
-    <Page title="New item" subtitle="Save a link, write a note or upload files.">
-      <ItemForm
-        initial={{ category: 'link', title: '', url: '', note: '', tags: '', collectionId: folder }}
-        chooseCategory
-        submitLabel="Save"
-        warn={warn}
-        onSubmit={save}
-        onCancel={() => navigate(folder ? `/collections/${folder}` : '/')}
-      />
-    </Page>
+    <div className="mx-auto max-w-5xl">
+      <Page title="New item" subtitle="Save a link, write a note or upload files.">
+        <ItemForm
+          initial={{ category: 'link', title: '', url: '', note: '', tags: '', collectionId: folder }}
+          chooseCategory
+          submitLabel="Save"
+          warn={warn}
+          onSubmit={save}
+          onCancel={() => navigate(folder ? `/collections/${folder}` : '/')}
+        />
+      </Page>
+    </div>
   )
 }

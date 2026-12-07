@@ -1,9 +1,14 @@
-import { useState, type FormEvent, type TextareaHTMLAttributes } from 'react'
-import { AuthField as Field, Notice } from './auth'
+import { useEffect, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { FileText, Link as LinkIcon, Paperclip, UploadCloud, X, type LucideIcon } from 'lucide-react'
+import { Notice } from './auth'
+import { ItemCard } from './ItemGrid'
 import { useLibrary } from '../data/library'
-import { activeCollections } from '../utils/trash'
+import type { RelicItem } from '../types/models'
+import { activeCollections, isDeleted } from '../utils/trash'
 import { folderTree } from '../utils/folders'
 import { formatBytes, isTooLarge, MAX_ATTACHMENTS, MAX_FILE_BYTES } from '../utils/attachments'
+import { popularTags } from '../utils/search'
+import { deriveLinkMeta, toWebUrl } from '../utils/url'
 
 export interface ItemValues {
   category: 'link' | 'note' | 'file'
@@ -20,23 +25,74 @@ export interface ItemValues {
 
 export const parseTags = (text: string) => text.split(/[,\s]+/).filter(Boolean)
 
-function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+const KINDS: { key: ItemValues['category']; label: string; hint: string; icon: LucideIcon; tint: string; active: string }[] = [
+  { key: 'link', label: 'Link', hint: 'A page to come back to', icon: LinkIcon, tint: 'bg-indigo-500/15 text-indigo-500', active: 'border-indigo-500 ring-indigo-500/25' },
+  { key: 'note', label: 'Note', hint: 'An idea or a snippet', icon: FileText, tint: 'bg-amber-500/15 text-amber-500', active: 'border-amber-500 ring-amber-500/25' },
+  { key: 'file', label: 'File', hint: 'Photos and documents', icon: Paperclip, tint: 'bg-emerald-500/15 text-emerald-500', active: 'border-emerald-500 ring-emerald-500/25' },
+]
+
+const panel = 'rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6'
+const control =
+  'w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 text-[15px] font-medium text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/20'
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="mb-4 block">
+    <label className="block">
       <span className="mb-2 block text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">
         {label}
       </span>
-      <textarea
-        {...props}
-        className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3.5 text-[15px] font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-600 placeholder:text-slate-400"
-      />
+      {children}
     </label>
+  )
+}
+
+/** How a picked item will look on Home. */
+function Preview({ values }: { values: ItemValues }) {
+  const first = values.files?.[0]
+  const picture = values.category === 'file' && first?.type.startsWith('image/') ? first : null
+  const [image, setImage] = useState<string | null>(null)
+  useEffect(() => {
+    if (!picture) return
+    const address = URL.createObjectURL(picture)
+    setImage(address)
+    return () => {
+      URL.revokeObjectURL(address)
+      setImage(null)
+    }
+  }, [picture])
+
+  const url = values.category === 'link' ? toWebUrl(values.url) : null
+  const item: RelicItem = {
+    id: 'preview',
+    category: values.category,
+    type: values.category === 'note' ? 'note' : values.category === 'file' ? 'file' : 'website',
+    title: values.title.trim() || 'Your title',
+    note: values.note.trim(),
+    source: values.category === 'note' ? 'Quick Note' : values.category === 'file' ? 'Local File' : url ? deriveLinkMeta(url).source : 'Web',
+    tags: parseTags(values.tags),
+    image,
+    attachments:
+      values.category === 'file'
+        ? (values.files ?? []).map((f, i) => ({ id: String(i), uri: '', name: f.name, size: f.size, mimeType: f.type }))
+        : [],
+    savedAt: 'Just now',
+    createdAt: '',
+  }
+
+  return (
+    // Only a picture of the card: it can't be clicked or tabbed into
+    <div inert aria-hidden="true">
+      <p className="mb-2 text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">Preview</p>
+      <ul className="[&>li]:mb-0">
+        <ItemCard item={item} />
+      </ul>
+    </div>
   )
 }
 
 interface ItemFormProps {
   initial: ItemValues
-  /** Lets a new item switch between a link, a note and files. */
+  /** Lets a new item switch between a link, a note and files, and previews it. */
   chooseCategory?: boolean
   submitLabel: string
   /** Returns a warning to confirm before saving, or null. */
@@ -50,22 +106,46 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const folders = folderTree(activeCollections(useLibrary().collections))
+  const [dragging, setDragging] = useState(false)
+  const { items, collections } = useLibrary()
+  const folders = folderTree(activeCollections(collections))
+  const tags = parseTags(values.tags)
+  const suggestions = popularTags(items.filter((i) => !isDeleted(i)), 12)
+    .filter((tag) => !tags.some((t) => t.toLowerCase() === tag.toLowerCase()))
+    .slice(0, 8)
+  const picking = values.category === 'file' && chooseCategory
+  const site = values.category === 'link' ? toWebUrl(values.url) : null
 
   const set = (field: Exclude<keyof ItemValues, 'files'>) => (value: string) => {
     setWarning(null)
+    setError(null)
     setValues((v) => ({ ...v, [field]: value }))
   }
 
-  const pickFiles = (files: File[]) => {
+  const addFiles = (added: File[]) => {
+    if (added.length === 0) return
     setWarning(null)
     setError(null)
     // The first file's name is a starting point for the title
-    setValues((v) => ({ ...v, files, title: v.title || (files[0]?.name.replace(/\.[^.]+$/, '') ?? '') }))
+    setValues((v) => {
+      const files = [...(v.files ?? []), ...added]
+      return { ...v, files, title: v.title || files[0].name.replace(/\.[^.]+$/, '') }
+    })
+  }
+
+  const removeFile = (index: number) => {
+    setWarning(null)
+    setValues((v) => ({ ...v, files: v.files?.filter((_, i) => i !== index) }))
+  }
+
+  const drop = (e: DragEvent) => {
+    e.preventDefault()
+    setDragging(false)
+    addFiles([...e.dataTransfer.files])
   }
 
   const problem = (): string | null => {
-    if (values.category === 'file' && chooseCategory) {
+    if (picking) {
       const files = values.files ?? []
       if (files.length === 0) return 'Choose at least one file.'
       if (files.length > MAX_ATTACHMENTS) return `An item can hold up to ${MAX_ATTACHMENTS} files.`
@@ -102,96 +182,165 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-xl">
-      {error && <Notice tone="error">{error}</Notice>}
-      {warning && (
-        <Notice tone="info">
-          {warning}{' '}
-          <button type="button" onClick={() => void save(true)} className="cursor-pointer font-bold underline">
-            Save anyway
-          </button>
-        </Notice>
-      )}
-
+    <form onSubmit={submit} noValidate>
       {chooseCategory && (
-        <div role="radiogroup" aria-label="Kind of item" className="mb-5 flex gap-2">
-          {(['link', 'note', 'file'] as const).map((category) => (
+        <div role="radiogroup" aria-label="Kind of item" className="mb-5 grid grid-cols-3 gap-3">
+          {KINDS.map(({ key, label, hint, icon: Icon, tint, active }) => (
             <button
-              key={category}
+              key={key}
               type="button"
               role="radio"
-              aria-checked={values.category === category}
-              onClick={() => set('category')(category)}
-              className={`cursor-pointer rounded-xl px-5 py-2 text-sm font-bold capitalize ${
-                values.category === category
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+              aria-checked={values.category === key}
+              onClick={() => set('category')(key)}
+              className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-white dark:bg-slate-900 p-4 text-center transition sm:flex-row sm:gap-3 sm:text-left ${
+                values.category === key ? `ring-4 ${active}` : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
               }`}
             >
-              {category}
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tint}`}>
+                <Icon size={20} />
+              </span>
+              <span>
+                <span className="block font-bold text-slate-900 dark:text-slate-100">{label}</span>
+                <span className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">{hint}</span>
+              </span>
             </button>
           ))}
         </div>
       )}
 
-      {values.category === 'file' && chooseCategory && (
-        <div className="mb-4">
-          <input
-            type="file"
-            multiple
-            aria-label="Files"
-            onChange={(e) => pickFiles([...(e.target.files ?? [])])}
-            className="w-full cursor-pointer rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-sm text-slate-500 file:mr-4 file:cursor-pointer file:rounded-xl file:border-0 file:bg-indigo-600 file:px-4 file:py-2 file:font-bold file:text-white"
-          />
-          <ul className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            {values.files?.map((file, i) => (
-              <li key={i} className="break-words">{file.name} · {formatBytes(file.size)}</li>
-            ))}
-          </ul>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className={`${panel} space-y-5`}>
+          {picking && (
+            <div>
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={drop}
+                className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center focus-within:border-emerald-500 ${
+                  dragging ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-300 dark:border-slate-700 hover:border-emerald-500'
+                }`}
+              >
+                <UploadCloud size={32} className="pointer-events-none text-emerald-500" />
+                <span className="pointer-events-none font-bold text-slate-800 dark:text-slate-100">Drop files here, or click to choose</span>
+                <span className="pointer-events-none text-xs text-slate-400">
+                  Up to {MAX_ATTACHMENTS} files, {formatBytes(MAX_FILE_BYTES)} each
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  aria-label="Files"
+                  onChange={(e) => {
+                    addFiles([...(e.target.files ?? [])])
+                    // So a removed file can be picked again
+                    e.target.value = ''
+                  }}
+                  className="sr-only"
+                />
+              </label>
+              {!!values.files?.length && (
+                <ul className="mt-3 space-y-2">
+                  {values.files.map((file, i) => (
+                    <li key={i} className="flex items-center gap-3 rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm">
+                      <Paperclip size={15} className="shrink-0 text-emerald-500" />
+                      <span className="min-w-0 flex-1 truncate font-semibold text-slate-700 dark:text-slate-200">{file.name}</span>
+                      <span className={`shrink-0 text-xs ${isTooLarge(file.size) ? 'font-bold text-red-500' : 'text-slate-400'}`}>
+                        {formatBytes(file.size)}
+                      </span>
+                      <button type="button" aria-label={`Remove ${file.name}`} onClick={() => removeFile(i)} className="shrink-0 cursor-pointer text-slate-400 hover:text-red-500">
+                        <X size={16} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {values.category === 'link' && (
+            <div>
+              <Field label="Link">
+                <input value={values.url} onChange={(e) => set('url')(e.target.value)} placeholder="https://example.com/article" inputMode="url" className={control} />
+              </Field>
+              {site && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-indigo-500">
+                  <LinkIcon size={12} /> From {deriveLinkMeta(site).source}
+                </p>
+              )}
+            </div>
+          )}
+          <Field label="Title">
+            <input value={values.title} onChange={(e) => set('title')(e.target.value)} placeholder="Title" className={`${control} text-lg font-bold`} />
+          </Field>
+          <Field label={values.category === 'note' ? 'Note' : 'Notes (optional)'}>
+            <textarea
+              rows={values.category === 'note' ? 12 : 5}
+              value={values.note}
+              onChange={(e) => set('note')(e.target.value)}
+              placeholder={values.category === 'note' ? 'Write your note, idea or snippet here…' : 'Key takeaways or thoughts…'}
+              className={`${control} leading-relaxed`}
+            />
+          </Field>
         </div>
-      )}
-      {values.category === 'link' && (
-        <Field label="Link" value={values.url} onChange={set('url')} placeholder="https://example.com/article" />
-      )}
-      <Field label="Title" value={values.title} onChange={set('title')} placeholder="Title" />
-      <TextArea
-        label={values.category === 'note' ? 'Note' : 'Notes (optional)'}
-        rows={values.category === 'note' ? 10 : 4}
-        value={values.note}
-        onChange={(e) => set('note')(e.target.value)}
-        placeholder={values.category === 'note' ? 'Write your note, idea or snippet here…' : 'Key takeaways or thoughts…'}
-      />
-      <Field label="Tags" value={values.tags} onChange={set('tags')} placeholder="e.g. design, reading, work" />
 
-      <label className="mb-4 block">
-        <span className="mb-2 block text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">
-          Folder
-        </span>
-        <select
-          value={values.collectionId}
-          onChange={(e) => set('collectionId')(e.target.value)}
-          className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3.5 text-[15px] font-medium text-slate-800 dark:text-slate-100"
-        >
-          <option value="">No folder</option>
-          {folders.map(({ folder, depth }) => (
-            <option key={folder.id} value={folder.id}>
-              {'\u00a0\u00a0\u00a0'.repeat(depth) + folder.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <div className="space-y-5">
+          <div className={`${panel} space-y-5`}>
+            <Field label="Folder">
+              <select value={values.collectionId} onChange={(e) => set('collectionId')(e.target.value)} className={`${control} cursor-pointer`}>
+                <option value="">No folder</option>
+                {folders.map(({ folder, depth }) => (
+                  <option key={folder.id} value={folder.id}>
+                    {'\u00a0\u00a0\u00a0'.repeat(depth) + folder.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div>
+              <Field label="Tags">
+                <input value={values.tags} onChange={(e) => set('tags')(e.target.value)} placeholder="e.g. design, reading, work" className={control} />
+              </Field>
+              {suggestions.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {suggestions.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => set('tags')([...tags, tag].join(', '))}
+                      className="cursor-pointer rounded-full bg-indigo-50 dark:bg-indigo-950 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900"
+                    >
+                      + {tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
 
-      <div className="mt-6 flex gap-3">
-        <button
-          type="submit"
-          disabled={busy}
-          className="cursor-pointer rounded-2xl bg-indigo-600 px-6 py-3 font-bold text-white hover:bg-indigo-700 disabled:bg-indigo-300"
-        >
-          {busy ? 'Saving…' : submitLabel}
-        </button>
-        <button type="button" onClick={onCancel} className="cursor-pointer px-4 text-sm font-bold text-slate-500">
-          Cancel
-        </button>
+          {chooseCategory && <Preview values={values} />}
+
+          <div>
+            {error && <Notice tone="error">{error}</Notice>}
+            {warning && (
+              <Notice tone="info">
+                {warning}{' '}
+                <button type="button" onClick={() => void save(true)} className="cursor-pointer font-bold underline">
+                  Save anyway
+                </button>
+              </Notice>
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full cursor-pointer rounded-2xl bg-indigo-600 px-6 py-3.5 font-bold text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-700 disabled:bg-indigo-300"
+            >
+              {busy ? 'Saving…' : submitLabel}
+            </button>
+            <button type="button" onClick={onCancel} className="mt-1 w-full cursor-pointer py-2.5 text-sm font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+              Cancel
+            </button>
+          </div>
+        </div>
       </div>
     </form>
   )
