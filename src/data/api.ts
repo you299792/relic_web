@@ -122,10 +122,11 @@ function newItemRow(input: NewItem): ItemRow {
     category: input.category,
     type: meta?.type ?? input.category,
     title: input.title,
-    source: meta?.source,
+    // The same defaults the app gives a new item
+    source: meta?.source ?? (input.category === 'note' ? 'Quick Note' : 'Web'),
     url: input.url,
     note: input.note,
-    tags: input.tags ?? [],
+    tags: input.tags?.length ? input.tags : [input.category],
     collectionId: input.collectionId,
     createdAt: new Date().toISOString(),
     savedAt: '',
