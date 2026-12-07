@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { ArrowLeft, ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import FileList from '../components/FileList'
 import ItemForm, { parseTags, type ItemValues } from '../components/ItemForm'
 import Page from '../components/Page'
 import { useAuth } from '../context/AuthContext'
 import { trashItem, updateItem, type ItemChanges } from '../data/api'
+import { useSignedUrl } from '../data/files'
 import { useLibrary } from '../data/library'
 import type { RelicItem } from '../types/models'
 import { getAttachments } from '../utils/attachments'
@@ -57,6 +59,7 @@ export default function Item() {
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const item = items.find((i) => i.id === id && !isDeleted(i))
+  const thumbnail = useSignedUrl(item?.thumbnailPath)
 
   const back = (
     <Link to="/" className="mb-6 inline-flex items-center gap-1.5 text-sm font-bold text-slate-500">
@@ -95,8 +98,8 @@ export default function Item() {
   return (
     <article>
       {back}
-      {item.image && (
-        <img src={item.image} alt="" referrerPolicy="no-referrer" className="mb-6 max-h-80 w-full rounded-2xl object-cover" />
+      {(item.image || thumbnail) && (
+        <img src={item.image || thumbnail || undefined} alt="" referrerPolicy="no-referrer" className="mb-6 max-h-80 w-full rounded-2xl object-cover" />
       )}
       <p className="text-xs font-semibold text-slate-400">
         {item.source ?? item.category} · {item.savedAt}
@@ -144,17 +147,7 @@ export default function Item() {
           {item.note}
         </p>
       )}
-      {files.length > 0 && (
-        <div className="mt-8">
-          <h2 className="mb-2 text-[11px] font-extrabold tracking-widest uppercase text-slate-500">Files</h2>
-          <ul className="text-sm text-slate-600 dark:text-slate-300">
-            {files.map((file) => (
-              <li key={file.id} className="break-words">{file.name}</li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-slate-400">Opening files on the web is coming soon.</p>
-        </div>
-      )}
+      {files.length > 0 && <FileList files={files} />}
       {item.tags.length > 0 && (
         <p className="mt-8 break-words text-sm font-semibold text-indigo-600 dark:text-indigo-400">
           {item.tags.map((tag) => `#${tag}`).join('  ')}

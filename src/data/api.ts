@@ -3,6 +3,7 @@
  * so rows are built with the same helpers it uses (services/sync-rows).
  */
 import { supabase } from '../lib/supabase'
+import { filePath, removeFiles, uploadFile } from './files'
 import {
   collectionToRow,
   itemToRow,
@@ -15,6 +16,7 @@ import {
   type ItemRow,
 } from '../services/sync-rows'
 import type { Collection, ItemCategory, ItemLink, RelicItem } from '../types/models'
+import { fileFields, fileItemType, toAttachments } from '../utils/attachments'
 import { formatSavedAt } from '../utils/date'
 import { folderTreeIds } from '../utils/trash'
 import { deriveLinkMeta } from '../utils/url'
@@ -224,4 +226,47 @@ export async function renameTag(userId: string, from: string, to: string) {
   }
   // Deleting the old tag also removes its remaining links to items
   await deleteTag(from)
+}
+
+export interface NewFileItem {
+  title: string
+  note?: string
+  tags?: string[]
+  collectionId?: string | null
+  files: File[]
+}
+
+/** Uploads the files first, so an item never points at a file that isn't there. */
+export async function createFileItem(userId: string, input: NewFileItem): Promise<string> {
+  const id = uuid()
+  const attachments = toAttachments(
+    input.files.map((file) => ({ uri: '', name: file.name, size: file.size, mimeType: file.type || null }))
+  ).map((a) => ({ ...a, path: filePath(userId, id, a.id, a.name) }))
+  const uploaded: string[] = []
+  try {
+    for (const [index, file] of input.files.entries()) {
+      await uploadFile(attachments[index].path, file)
+      uploaded.push(attachments[index].path)
+    }
+    const { tags, ...row } = itemToRow({
+      ...fileFields(attachments),
+      id,
+      category: 'file',
+      type: fileItemType(attachments[0], false),
+      title: input.title,
+      source: 'Local File',
+      note: input.note,
+      filePath: attachments[0].path,
+      tags: input.tags?.length ? input.tags : ['file'],
+      collectionId: input.collectionId,
+      createdAt: new Date().toISOString(),
+      savedAt: '',
+    })
+    check((await supabase.from('items').insert({ ...row, user_id: userId })).error)
+    await saveTags(userId, id, tags).catch((err) => console.warn('The item was saved without its tags:', err))
+    return id
+  } catch (err) {
+    await removeFiles(uploaded)
+    throw err
+  }
 }

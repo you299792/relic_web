@@ -1,16 +1,20 @@
 import { FileText, Link as LinkIcon, Paperclip } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useSignedUrl } from '../data/files'
 import type { RelicItem } from '../types/models'
 
 const ICONS = { link: LinkIcon, note: FileText, file: Paperclip }
 
 function ItemCard({ item }: { item: RelicItem }) {
   const Icon = ICONS[item.category] ?? FileText
+  // A link's preview is on the web; a picked thumbnail or a picture file is in the account
+  const stored = useSignedUrl(item.image ? null : (item.thumbnailPath ?? (item.type === 'image' ? item.filePath : null)))
+  const picture = item.image || stored
 
   return (
     <li className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-500">
       <Link to={`/items/${item.id}`} className="block">
-      {item.image && <img src={item.image} alt="" referrerPolicy="no-referrer" className="h-36 w-full object-cover" />}
+      {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="h-36 w-full object-cover" />}
       <div className="p-4">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
           <Icon size={13} />

@@ -3,6 +3,7 @@ import { AuthField as Field, Notice } from './auth'
 import { useLibrary } from '../data/library'
 import { activeCollections } from '../utils/trash'
 import { folderTree } from '../utils/folders'
+import { formatBytes, isTooLarge, MAX_ATTACHMENTS, MAX_FILE_BYTES } from '../utils/attachments'
 
 export interface ItemValues {
   category: 'link' | 'note' | 'file'
@@ -13,6 +14,8 @@ export interface ItemValues {
   tags: string
   /** Empty for no folder. */
   collectionId: string
+  /** Picked files, only for a new file item. */
+  files?: File[]
 }
 
 export const parseTags = (text: string) => text.split(/[,\s]+/).filter(Boolean)
@@ -33,7 +36,7 @@ function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaElemen
 
 interface ItemFormProps {
   initial: ItemValues
-  /** Lets a new item switch between a link and a note. */
+  /** Lets a new item switch between a link, a note and files. */
   chooseCategory?: boolean
   submitLabel: string
   /** Returns a warning to confirm before saving, or null. */
@@ -49,12 +52,26 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const [busy, setBusy] = useState(false)
   const folders = folderTree(activeCollections(useLibrary().collections))
 
-  const set = (field: keyof ItemValues) => (value: string) => {
+  const set = (field: Exclude<keyof ItemValues, 'files'>) => (value: string) => {
     setWarning(null)
     setValues((v) => ({ ...v, [field]: value }))
   }
 
+  const pickFiles = (files: File[]) => {
+    setWarning(null)
+    setError(null)
+    // The first file's name is a starting point for the title
+    setValues((v) => ({ ...v, files, title: v.title || (files[0]?.name.replace(/\.[^.]+$/, '') ?? '') }))
+  }
+
   const problem = (): string | null => {
+    if (values.category === 'file' && chooseCategory) {
+      const files = values.files ?? []
+      if (files.length === 0) return 'Choose at least one file.'
+      if (files.length > MAX_ATTACHMENTS) return `An item can hold up to ${MAX_ATTACHMENTS} files.`
+      const big = files.find((f) => isTooLarge(f.size))
+      if (big) return `“${big.name}” is larger than ${formatBytes(MAX_FILE_BYTES)}, which is the most a file can be.`
+    }
     if (values.category === 'link' && !values.url.trim()) return 'Enter the link’s address.'
     if (values.category === 'note' && !values.note.trim()) return 'Write something in the note.'
     if (!values.title.trim()) return 'Enter a title.'
@@ -98,7 +115,7 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
 
       {chooseCategory && (
         <div role="radiogroup" aria-label="Kind of item" className="mb-5 flex gap-2">
-          {(['link', 'note'] as const).map((category) => (
+          {(['link', 'note', 'file'] as const).map((category) => (
             <button
               key={category}
               type="button"
@@ -117,6 +134,22 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
         </div>
       )}
 
+      {values.category === 'file' && chooseCategory && (
+        <div className="mb-4">
+          <input
+            type="file"
+            multiple
+            aria-label="Files"
+            onChange={(e) => pickFiles([...(e.target.files ?? [])])}
+            className="w-full cursor-pointer rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-sm text-slate-500 file:mr-4 file:cursor-pointer file:rounded-xl file:border-0 file:bg-indigo-600 file:px-4 file:py-2 file:font-bold file:text-white"
+          />
+          <ul className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            {values.files?.map((file, i) => (
+              <li key={i} className="break-words">{file.name} · {formatBytes(file.size)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {values.category === 'link' && (
         <Field label="Link" value={values.url} onChange={set('url')} placeholder="https://example.com/article" />
       )}
