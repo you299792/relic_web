@@ -3,6 +3,7 @@ import { Folder, House, Plus, Search, Tag, Trash2, User, Waypoints } from 'lucid
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { LibraryProvider, useLibrary } from '../data/library'
+import { displayName } from '../utils/auth'
 import { activeCollections } from '../utils/trash'
 
 const SECTIONS = [
@@ -28,7 +29,7 @@ function Sidebar() {
     .filter((f) => !f.parentId)
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, SIDEBAR_FOLDERS)
-  const name = String(user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.email || '')
+  const name = displayName(user)
 
   return (
     <aside className="sticky top-0 z-10 flex shrink-0 flex-col border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 md:h-screen md:w-60 md:border-b-0 md:border-r">
@@ -60,8 +61,8 @@ function Sidebar() {
               ))}
           </div>
         ))}
-        <NavLink to="/account" className={(state) => `${navClass(state)} md:mt-auto`}>
-          <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold uppercase text-white md:flex">
+        <NavLink to="/account" className={(state) => `group ${navClass(state)} md:mt-auto`}>
+          <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold uppercase text-white group-aria-[current=page]:bg-white group-aria-[current=page]:text-indigo-600 md:flex">
             {name.charAt(0)}
           </span>
           <User size={18} className="shrink-0 md:hidden" />

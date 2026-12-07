@@ -10,3 +10,7 @@ export function hasPassword(user: User): boolean {
 export function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+/** What to call someone: the name they gave, the one from Google, or their email. */
+export const displayName = (user?: User | null): string =>
+  String(user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.email || '');

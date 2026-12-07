@@ -63,7 +63,7 @@ export default function DeleteAccount() {
           </div>
         </form>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="cursor-pointer text-sm font-bold text-red-500 underline">
+        <button type="button" onClick={() => setOpen(true)} className="cursor-pointer rounded-xl border border-red-500/40 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-500/10">
           Delete my account…
         </button>
       )}
