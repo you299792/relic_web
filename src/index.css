@@ -9,3 +9,8 @@
   --color-relic-textMuted: #64748b;
   --color-relic-border: #e2e8f0;
 }
+
+/* Scrollbars and form controls follow the system theme, like the pages do */
+:root {
+  color-scheme: light dark;
+}

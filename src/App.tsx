@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import Page from './components/Page'
 import { useAuth } from './context/AuthContext'
+import Account from './pages/Account'
 import ForgotPassword from './pages/ForgotPassword'
-import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ResetPassword from './pages/ResetPassword'
@@ -18,7 +20,15 @@ function Only({ signedIn, children }: { signedIn: boolean; children: ReactNode }
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Only signedIn><Home /></Only>} />
+      <Route element={<Only signedIn><Layout /></Only>}>
+        <Route path="/" element={<Page title="Home" subtitle="Your saved links, notes and files." />} />
+        <Route path="/search" element={<Page title="Search" subtitle="Find anything in your archive." />} />
+        <Route path="/collections" element={<Page title="Collections" subtitle="Your folders." />} />
+        <Route path="/relations" element={<Page title="Relations" subtitle="How your items connect." />} />
+        <Route path="/tags" element={<Page title="Tags" subtitle="Rename or delete your tags." />} />
+        <Route path="/trash" element={<Page title="Recently Deleted" subtitle="Items are kept for 30 days." />} />
+        <Route path="/account" element={<Account />} />
+      </Route>
       <Route path="/login" element={<Only signedIn={false}><Login /></Only>} />
       <Route path="/register" element={<Only signedIn={false}><Register /></Only>} />
       <Route path="/forgot-password" element={<Only signedIn={false}><ForgotPassword /></Only>} />
