@@ -2,6 +2,7 @@ import { Download, ExternalLink } from 'lucide-react'
 import { useSignedUrl } from '../data/files'
 import type { Attachment } from '../types/models'
 import { formatBytes } from '../utils/attachments'
+import MediaGallery, { isMedia } from './MediaGallery'
 
 const action =
   'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-500'
@@ -47,11 +48,21 @@ function FileRow({ file }: { file: Attachment }) {
 }
 
 export default function FileList({ files }: { files: Attachment[] }) {
+  const media = files.filter(isMedia)
+  // A single picture is shown whole in its own row; two or more make a gallery
+  const gallery = media.length > 1
+  const rows = gallery ? files.filter((file) => !isMedia(file)) : files
+
   return (
-    <ul className="space-y-3">
-      {files.map((file) => (
-        <FileRow key={file.id} file={file} />
-      ))}
-    </ul>
+    <div className="space-y-3">
+      {gallery && <MediaGallery key={media[0].id} files={media} />}
+      {rows.length > 0 && (
+        <ul className="space-y-3">
+          {rows.map((file) => (
+            <FileRow key={file.id} file={file} />
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
