@@ -1,10 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { FileText, Link as LinkIcon, Maximize, Paperclip, ZoomIn, ZoomOut } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { SavedPositions } from '../hooks/useGraphPositions'
 import type { ItemCategory } from '../types/models'
 import { arrangeNodes, type Point, type RelationGraph } from '../utils/graph'
 
 export const CATEGORY_COLORS: Record<ItemCategory, string> = { link: '#6366F1', note: '#F59E0B', file: '#10B981' }
+
+const ICONS = { link: LinkIcon, note: FileText, file: Paperclip }
+
+const radius = (degree: number) => Math.min(12 + degree * 2, 20)
+
+// Drawn further apart than they are stored, so titles have room. The phone shares the stored positions
+const SPREAD = { x: 1.6, y: 1.25 }
+const spread = (p: Point): Point => ({ x: p.x * SPREAD.x, y: p.y * SPREAD.y })
+const unspread = (p: Point): Point => ({ x: p.x / SPREAD.x, y: p.y / SPREAD.y })
 
 const PADDING = 60
 /** A press that moves less than this, in screen pixels, is a click. */
@@ -27,26 +37,36 @@ interface Drag {
   moved: boolean
 }
 
-const shorten = (text: string) => (text.length > 22 ? `${text.slice(0, 21)}…` : text)
+const shorten = (text: string) => (text.length > 20 ? `${text.slice(0, 19)}…` : text)
 
 interface GraphProps {
   graph: RelationGraph
   saved: SavedPositions
   onSave: (positions: SavedPositions) => void
+  /** Types left out of the picture. The others keep their places. */
+  hidden: ReadonlySet<ItemCategory>
+  /** The items a search found, or null when not searching. */
+  matches: ReadonlySet<string> | null
+  /** An item pointed at outside the graph. */
+  highlight: string | null
 }
 
-export default function Graph({ graph, saved, onSave }: GraphProps) {
+export default function Graph({ graph, saved, onSave, hidden, matches, highlight }: GraphProps) {
   const navigate = useNavigate()
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
   /** Positions dropped here, shown before the account has sent them back. */
   const [dropped, setDropped] = useState<SavedPositions>({})
   const [moving, setMoving] = useState<{ id: string; point: Point } | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
   /** Null shows the whole graph. */
   const [view, setView] = useState<View | null>(null)
 
   const positions = useMemo(
-    () => arrangeNodes(graph.nodes.map((n) => n.item.id), graph.edges, { ...saved, ...dropped }, PADDING),
+    () => {
+      const arranged = arrangeNodes(graph.nodes.map((n) => n.item.id), graph.edges, { ...saved, ...dropped }, PADDING)
+      return new Map([...arranged].map(([id, point]) => [id, spread(point)]))
+    },
     [graph, saved, dropped]
   )
 
@@ -134,21 +154,32 @@ export default function Graph({ graph, saved, onSave }: GraphProps) {
     if (!current.moved) return void navigate(`/items/${current.id}`)
     // The first move saves every node, so the others don't rearrange themselves afterwards
     const changes: Record<string, Point> = {}
-    for (const [id, point] of positions) if (!(id in saved) && !(id in dropped)) changes[id] = point
-    changes[current.id] = pointFor(current, e)
+    for (const [id, point] of positions) if (!(id in saved) && !(id in dropped)) changes[id] = unspread(point)
+    changes[current.id] = unspread(pointFor(current, e))
     setDropped((d) => ({ ...d, ...changes }))
     onSave(changes)
   }
 
   const at = (id: string) => (moving?.id === id ? moving.point : positions.get(id)!)
-  const button = 'cursor-pointer rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-bold text-slate-700 dark:text-slate-200'
+
+  const nodes = graph.nodes.filter((n) => !hidden.has(n.item.category))
+  const visible = new Set(nodes.map((n) => n.item.id))
+  const edges = graph.edges.filter((e) => visible.has(e.source) && visible.has(e.target))
+  // What stays bright: the item pointed at and its neighbours, or what a search found
+  const pointed = moving?.id ?? hovered ?? highlight
+  const focus = pointed
+    ? new Set([pointed, ...edges.flatMap((e) => (e.source === pointed ? [e.target] : e.target === pointed ? [e.source] : []))])
+    : matches
+
+  const button =
+    'flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
 
   return (
     <div className="relative">
-      <div className="absolute top-3 right-3 flex gap-2">
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1.25)} className={button}>−</button>
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(0.8)} className={button}>+</button>
-        <button type="button" onClick={() => setView(null)} className={button}>Fit</button>
+      <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 p-1 shadow-lg">
+        <button type="button" aria-label="Zoom out" onClick={() => zoom(1.25)} className={button}><ZoomOut size={16} /></button>
+        <button type="button" aria-label="Zoom in" onClick={() => zoom(0.8)} className={button}><ZoomIn size={16} /></button>
+        <button type="button" onClick={() => setView(null)} className={button}><Maximize size={14} /> Fit</button>
       </div>
       <svg
         ref={svg}
@@ -160,20 +191,52 @@ export default function Graph({ graph, saved, onSave }: GraphProps) {
           drag.current = null
           setMoving(null)
         }}
-        className="h-[65vh] w-full touch-none select-none rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+        className="h-[65vh] min-h-96 w-full touch-none select-none rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 bg-[radial-gradient(var(--color-slate-200)_1px,transparent_1px)] dark:bg-[radial-gradient(var(--color-slate-800)_1px,transparent_1px)] [background-size:22px_22px]"
       >
-        {graph.edges.map((edge) => {
+        {edges.map((edge) => {
           const a = at(edge.source)
           const b = at(edge.target)
-          return <line key={`${edge.source}-${edge.target}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="stroke-slate-300 dark:stroke-slate-700" strokeWidth={1.5} />
-        })}
-        {graph.nodes.map(({ item, degree }) => {
-          const { x, y } = at(item.id)
+          const lit = pointed && (edge.source === pointed || edge.target === pointed)
+          const dim = focus && !(focus.has(edge.source) && focus.has(edge.target))
           return (
-            <g key={item.id} data-id={item.id} transform={`translate(${x} ${y})`} className="cursor-pointer">
+            <line
+              key={`${edge.source}-${edge.target}`}
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              className={lit ? 'stroke-indigo-500' : 'stroke-slate-300 dark:stroke-slate-600'}
+              strokeWidth={lit ? 2.5 : 1.5}
+              opacity={dim ? 0.2 : 1}
+            />
+          )
+        })}
+        {nodes.map(({ item, degree }) => {
+          const { x, y } = at(item.id)
+          const r = radius(degree)
+          const Icon = ICONS[item.category] ?? FileText
+          const color = CATEGORY_COLORS[item.category]
+          return (
+            <g
+              key={item.id}
+              data-id={item.id}
+              transform={`translate(${x} ${y})`}
+              onPointerEnter={() => setHovered(item.id)}
+              onPointerLeave={() => setHovered(null)}
+              opacity={focus && !focus.has(item.id) ? 0.25 : 1}
+              className="cursor-pointer transition-opacity"
+            >
               <title>{item.title}</title>
-              <circle r={Math.min(10 + degree * 2, 20)} fill={CATEGORY_COLORS[item.category]} />
-              <text y={Math.min(10 + degree * 2, 20) + 14} textAnchor="middle" fontSize={11} className="fill-slate-600 dark:fill-slate-300 font-semibold">
+              <circle r={r + 7} fill={color} opacity={pointed === item.id || matches?.has(item.id) ? 0.35 : 0.15} />
+              <circle r={r} fill={color} />
+              <Icon x={-r / 2} y={-r / 2} size={r} color="white" />
+              <text
+                y={r + 18}
+                textAnchor="middle"
+                fontSize={11}
+                strokeWidth={4}
+                className="fill-slate-700 dark:fill-slate-200 stroke-white dark:stroke-slate-900 font-semibold [paint-order:stroke]"
+              >
                 {shorten(item.title)}
               </text>
             </g>
