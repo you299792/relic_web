@@ -8,5 +8,6 @@ if (!url || !key) {
 }
 
 export const supabase = createClient(url, key, {
-  auth: { flowType: 'pkce' },
+  // The sign-in pages exchange the one-time code themselves, so they can show what went wrong
+  auth: { flowType: 'pkce', detectSessionInUrl: false },
 })
