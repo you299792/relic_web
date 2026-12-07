@@ -1,15 +1,124 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { createContext, useContext, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Eye, EyeOff, FileText, Folder, Link as LinkIcon, Paperclip, Smartphone, Waypoints } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 
-export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+const FEATURES = [
+  { icon: LinkIcon, color: 'text-indigo-500 bg-indigo-500/15', text: 'Save links, notes and files' },
+  { icon: Folder, color: 'text-amber-500 bg-amber-500/15', text: 'Sort with folders and tags' },
+  { icon: Waypoints, color: 'text-pink-500 bg-pink-500/15', text: 'See how items connect' },
+  { icon: Smartphone, color: 'text-emerald-500 bg-emerald-500/15', text: 'Same archive as the phone app' },
+]
+
+/** Saved things drifting in a small sky. Decoration only. */
+function Artwork() {
+  const cloud = 'absolute rounded-full bg-white/90 before:absolute before:bottom-1 before:left-3 before:h-7 before:w-7 before:rounded-full before:bg-white/90'
+  const card = 'absolute rounded-2xl bg-white p-3 shadow-2xl shadow-indigo-950/40'
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
-      <div className="w-full max-w-sm">
-        <img src="/relic-logo.png" alt="Relic" className="w-16 h-16 object-contain mb-5" />
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">{title}</h1>
-        <p className="mt-1.5 mb-7 text-sm font-medium text-slate-500 dark:text-slate-400">{subtitle}</p>
-        {children}
+    <div aria-hidden="true" className="relative hidden h-64 w-64 shrink-0 xl:block">
+      <div className="absolute inset-6 rounded-full bg-white/10" />
+      <span className={`${cloud} top-3 left-10 h-4 w-12`} />
+      <span className={`${cloud} right-1 bottom-8 h-5 w-14`} />
+      <span className={`${cloud} bottom-2 left-4 h-4 w-10 opacity-70`} />
+      <div className={`${card} top-10 left-2 w-32 -rotate-12`}>
+        <span className="flex h-14 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600">
+          <LinkIcon size={24} />
+        </span>
+        <span className="mt-2 block h-1.5 w-20 rounded-full bg-slate-400" />
+        <span className="mt-1.5 block h-1.5 w-14 rounded-full bg-slate-200" />
+      </div>
+      <div className={`${card} top-6 right-3 w-28 rotate-12 !bg-amber-100`}>
+        <FileText size={20} className="text-amber-500" />
+        <span className="mt-2 block h-1.5 w-20 rounded-full bg-amber-400" />
+        <span className="mt-1.5 block h-1.5 w-16 rounded-full bg-amber-300" />
+        <span className="mt-1.5 block h-1.5 w-12 rounded-full bg-amber-300" />
+      </div>
+      <div className={`${card} right-8 bottom-8 flex w-36 -rotate-3 items-center gap-2.5`}>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white">
+          <Paperclip size={18} />
+        </span>
+        <span>
+          <span className="block h-1.5 w-16 rounded-full bg-slate-400" />
+          <span className="mt-1.5 block h-1.5 w-10 rounded-full bg-slate-200" />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** The labels and boxes look different on these pages than on the Account page. */
+const InShell = createContext(false)
+
+interface AuthShellProps {
+  title: string
+  subtitle?: string
+  /** The large line over the colored band, and the smaller one under it. */
+  hero: [string, string]
+  /** The way to the other page, in the corner of the card. */
+  other: { question: string; label: string; to: string }
+  /** Shown under the band; a list of what Relic does when left out. */
+  below?: ReactNode
+  children: ReactNode
+}
+
+export function AuthShell({ title, subtitle, hero, other, below, children }: AuthShellProps) {
+  return (
+    <main className="grid min-h-screen grid-cols-1 content-start bg-white dark:bg-slate-950 lg:grid-cols-[1fr_minmax(0,36rem)_minmax(0,30rem)_1fr] lg:grid-rows-[minmax(24rem,54vh)_1fr] lg:content-stretch">
+      <div aria-hidden="true" className="col-start-1 row-start-1 -col-end-1 bg-indigo-600" />
+
+      <div className="relative col-start-1 row-start-1 flex min-w-0 flex-col px-6 pt-6 pb-20 text-white lg:col-start-2 lg:pr-8 lg:pb-8">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white">
+            <img src="/relic-logo.png" alt="" className="h-7 w-7 object-contain" />
+          </span>
+          <span className="text-xl font-extrabold tracking-tight">Relic</span>
+        </div>
+        <div className="flex flex-1 items-center justify-between gap-6 pt-8 lg:pt-0">
+          <div className="max-w-72">
+            <p className="text-3xl font-extrabold tracking-tight">{hero[0]}</p>
+            <p className="mt-1 text-2xl font-medium">{hero[1]}</p>
+            <p className="mt-5 text-sm leading-relaxed text-indigo-200 max-lg:hidden">
+              Keep the links, notes and files worth coming back to, sorted your way and ready on your phone.
+            </p>
+          </div>
+          <Artwork />
+        </div>
+      </div>
+
+      <div className="relative col-start-1 row-start-2 -mt-12 self-start px-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center lg:px-6 lg:py-8">
+        <div className="mx-auto w-full max-w-md rounded-[2rem] bg-white dark:bg-slate-900 p-7 shadow-2xl shadow-slate-900/15 dark:shadow-black/50 sm:px-9">
+          <div className="flex items-start justify-between gap-4">
+            <p className="text-lg font-medium text-slate-800 dark:text-slate-100">
+              Welcome to <span className="font-extrabold text-indigo-600 dark:text-indigo-400">RELIC</span>
+            </p>
+            <p className="shrink-0 text-right text-xs text-slate-400">
+              {other.question}
+              <Link to={other.to} className="block text-[13px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                {other.label}
+              </Link>
+            </p>
+          </div>
+          <h1 className="mt-1 text-4xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">{title}</h1>
+          {subtitle && <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          <div className="mt-6">
+            <InShell.Provider value={true}>{children}</InShell.Provider>
+          </div>
+        </div>
+      </div>
+
+      <div className="col-start-1 row-start-3 min-w-0 px-6 py-8 lg:col-start-2 lg:row-start-2">
+        {below ?? (
+          <ul className="grid max-w-lg gap-4 sm:grid-cols-2">
+            {FEATURES.map(({ icon: Icon, color, text }) => (
+              <li key={text} className="flex items-center gap-3 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color}`}>
+                  <Icon size={18} />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </main>
   )
@@ -23,21 +132,26 @@ type AuthFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | '
 
 export function AuthField({ label, type = 'text', onChange, ...input }: AuthFieldProps) {
   const id = useId()
+  const inShell = useContext(InShell)
   const [hidden, setHidden] = useState(true)
   const secret = type === 'password'
 
   return (
     <div className="mb-4">
-      <label htmlFor={id} className="block mb-2 text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">
+      <label htmlFor={id} className={inShell ? 'mb-1.5 block text-sm font-medium text-slate-800 dark:text-slate-200' : 'mb-2 block text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400'}>
         {label}
       </label>
-      <div className="flex items-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 focus-within:border-indigo-600">
+      <div
+        className={`flex items-center gap-3 border px-4 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/20 ${
+          inShell ? 'rounded-xl border-slate-300 dark:border-slate-700' : 'rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950'
+        }`}
+      >
         <input
           {...input}
           id={id}
           type={secret && !hidden ? 'text' : type}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 min-w-0 bg-transparent py-3.5 text-[15px] font-medium text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400"
+          className="flex-1 min-w-0 bg-transparent py-3 text-[15px] font-medium text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400"
         />
         {secret && (
           <button
@@ -59,7 +173,7 @@ export function PrimaryButton({ label, busy }: { label: string; busy?: boolean }
     <button
       type="submit"
       disabled={busy}
-      className="w-full cursor-pointer rounded-2xl bg-indigo-600 py-4 font-bold text-white hover:bg-indigo-700 disabled:cursor-default disabled:bg-indigo-300"
+      className="w-full cursor-pointer rounded-xl bg-indigo-600 py-3.5 font-bold text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-700 disabled:cursor-default disabled:bg-indigo-300 disabled:shadow-none"
     >
       {busy ? 'Please wait…' : label}
     </button>
@@ -91,12 +205,11 @@ export function GoogleButton({ verb, onError }: { verb: 'Sign in' | 'Sign up'; o
   }
 
   return (
-    <div className="mt-6">
-      <p className="mb-4 text-center text-xs font-semibold text-slate-400">or continue with</p>
+    <div>
       <button
         type="button"
         onClick={() => void start()}
-        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-3.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200"
+        className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-indigo-50 dark:bg-indigo-950 py-3.5 text-[15px] font-semibold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900"
       >
         <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -106,6 +219,9 @@ export function GoogleButton({ verb, onError }: { verb: 'Sign in' | 'Sign up'; o
         </svg>
         {verb} with Google
       </button>
+      <p className="my-4 flex items-center gap-3 text-xs font-semibold text-slate-400 before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200 dark:before:bg-slate-800 dark:after:bg-slate-800">
+        or continue with email
+      </p>
     </div>
   )
 }

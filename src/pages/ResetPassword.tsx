@@ -34,7 +34,12 @@ export default function ResetPassword() {
   }
 
   return (
-    <AuthShell title="Choose a new password" subtitle="Pick a password you haven't used before.">
+    <AuthShell
+      title="New password"
+      subtitle="Pick a password you haven't used before."
+      hero={['Get back into', 'your archive']}
+      other={{ question: 'Remembered it?', label: 'Sign in', to: '/login' }}
+    >
       {!link.ready && !link.error && <Notice tone="info">Checking your reset link…</Notice>}
       {link.error && (
         <>
@@ -49,7 +54,7 @@ export default function ResetPassword() {
           {error && <Notice tone="error">{error}</Notice>}
           <form onSubmit={submit} noValidate>
             <AuthField label="New password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
-            <AuthField label="Confirm password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
+            <AuthField label="Confirm your password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
             <PrimaryButton label="Update password" busy={busy} />
           </form>
         </>

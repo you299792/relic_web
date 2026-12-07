@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { AuthField, AuthShell, GoogleButton, Notice, PrimaryButton } from '../components/auth'
 import { supabase } from '../lib/supabase'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../utils/auth'
@@ -38,21 +37,22 @@ export default function Register() {
   }
 
   return (
-    <AuthShell title="Create account" subtitle="Your archive is saved to your account and syncs with the app.">
+    <AuthShell
+      title="Sign up"
+      subtitle="Your archive is saved to your account and syncs with the app."
+      hero={['Sign up for', 'your own archive']}
+      other={{ question: 'Have an account?', label: 'Sign in', to: '/login' }}
+    >
       {error && <Notice tone="error">{error}</Notice>}
       {info && <Notice tone="info">{info}</Notice>}
+      <GoogleButton verb="Sign up" onError={setError} />
       <form onSubmit={submit} noValidate>
-        <AuthField label="Name" value={name} onChange={setName} placeholder="Your name" autoComplete="name" />
-        <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="you@example.com" autoComplete="email" />
-        <AuthField label="Password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
-        <AuthField label="Confirm password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
+        <AuthField label="Enter your name" value={name} onChange={setName} placeholder="Name" autoComplete="name" />
+        <AuthField label="Enter your email address" type="email" value={email} onChange={setEmail} placeholder="Email address" autoComplete="email" />
+        <AuthField label="Choose a password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+        <AuthField label="Confirm your password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
         <PrimaryButton label="Create account" busy={busy} />
       </form>
-      <GoogleButton verb="Sign up" onError={setError} />
-      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-        Already have an account?{' '}
-        <Link to="/login" className="font-bold text-indigo-600 dark:text-indigo-400">Sign in</Link>
-      </p>
     </AuthShell>
   )
 }

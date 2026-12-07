@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
+import { rememberAccount } from '../lib/accounts'
 import { supabase } from '../lib/supabase'
 
 interface AuthValue {
@@ -16,6 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Reports the saved session first, then every sign in and sign out, in any tab
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) rememberAccount(session.user)
       setValue({ user: session?.user ?? null, loading: false })
     })
     return () => data.subscription.unsubscribe()

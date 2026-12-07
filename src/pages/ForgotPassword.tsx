@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { AuthField, AuthShell, Notice, PrimaryButton } from '../components/auth'
 import { supabase } from '../lib/supabase'
 import { isValidEmail } from '../utils/auth'
@@ -25,17 +24,18 @@ export default function ForgotPassword() {
   }
 
   return (
-    <AuthShell title="Reset password" subtitle="Enter your account email and we'll send you a link to choose a new password.">
+    <AuthShell
+      title="Reset password"
+      subtitle="Enter your account email and we'll send you a link to choose a new password."
+      hero={['Get back into', 'your archive']}
+      other={{ question: 'Remembered it?', label: 'Sign in', to: '/login' }}
+    >
       {error && <Notice tone="error">{error}</Notice>}
       {info && <Notice tone="info">{info}</Notice>}
       <form onSubmit={submit} noValidate>
-        <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="you@example.com" autoComplete="email" />
+        <AuthField label="Enter your email address" type="email" value={email} onChange={setEmail} placeholder="Email address" autoComplete="email" />
         <PrimaryButton label="Send reset link" busy={busy} />
       </form>
-      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-        Remembered it?{' '}
-        <Link to="/login" className="font-bold text-indigo-600 dark:text-indigo-400">Back to sign in</Link>
-      </p>
     </AuthShell>
   )
 }

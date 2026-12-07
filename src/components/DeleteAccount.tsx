@@ -1,5 +1,7 @@
 import { useDialog } from './Dialog'
 import { useState, type FormEvent } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { forgetAccount } from '../lib/accounts'
 import { supabase } from '../lib/supabase'
 import { AuthField, Notice } from './auth'
 
@@ -21,6 +23,7 @@ export default function DeleteAccount() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const dialog = useDialog()
+  const { user } = useAuth()
   const ready = typed.trim().toUpperCase() === CONFIRM_WORD
 
   const submit = async (e: FormEvent) => {
@@ -36,7 +39,9 @@ export default function DeleteAccount() {
     }
     await dialog.notify('Account deleted', 'Your account and everything in it were deleted.')
     // Only this browser's session: the account it belonged to no longer exists
+    const email = user?.email
     await supabase.auth.signOut({ scope: 'local' })
+    if (email) forgetAccount(email)
   }
 
   return (
