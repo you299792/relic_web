@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
-import Page from './components/Page'
 import { useAuth } from './context/AuthContext'
 import Account from './pages/Account'
 import Collection from './pages/Collection'
@@ -12,6 +11,7 @@ import Item from './pages/Item'
 import NewItem from './pages/NewItem'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import Relations from './pages/Relations'
 import ResetPassword from './pages/ResetPassword'
 import Search from './pages/Search'
 import Tags from './pages/Tags'
@@ -35,7 +35,7 @@ function App() {
         <Route path="/search" element={<Search />} />
         <Route path="/collections" element={<Collections />} />
         <Route path="/collections/:id" element={<Collection />} />
-        <Route path="/relations" element={<Page title="Relations" subtitle="How your items connect." />} />
+        <Route path="/relations" element={<Relations />} />
         <Route path="/tags" element={<Tags />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/account" element={<Account />} />

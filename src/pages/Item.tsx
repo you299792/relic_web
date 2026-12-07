@@ -3,6 +3,7 @@ import { ArrowLeft, ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import FileList from '../components/FileList'
 import ItemForm, { parseTags, type ItemValues } from '../components/ItemForm'
+import RelatedItems from '../components/RelatedItems'
 import Page from '../components/Page'
 import { useAuth } from '../context/AuthContext'
 import { trashItem, updateItem, type ItemChanges } from '../data/api'
@@ -153,6 +154,7 @@ export default function Item() {
           {item.tags.map((tag) => `#${tag}`).join('  ')}
         </p>
       )}
+      <RelatedItems key={item.id} item={item} />
     </article>
   )
 }

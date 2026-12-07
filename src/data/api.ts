@@ -2,6 +2,7 @@
  * Reads and writes the account's data directly. The phone app syncs with the same tables,
  * so rows are built with the same helpers it uses (services/sync-rows).
  */
+import type { SavedPositions } from '../hooks/useGraphPositions'
 import { supabase } from '../lib/supabase'
 import { filePath, removeFiles, uploadFile } from './files'
 import {
@@ -10,6 +11,7 @@ import {
   makeCollectionRow,
   makeItemRow,
   makeLinkRow,
+  makePositionRow,
   rowToCollection,
   rowToItem,
   rowToLink,
@@ -29,6 +31,8 @@ export interface Library {
   items: RelicItem[]
   collections: Collection[]
   links: ItemLink[]
+  /** Where items were placed in the graph. */
+  positions: SavedPositions
 }
 
 function check(error: { message: string } | null) {
@@ -52,7 +56,7 @@ async function fetchAll(table: string, columns: string, order: string[]) {
 const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt)
 
 export async function fetchLibrary(): Promise<Library> {
-  const [items, collections, tags, itemTags, links] = await Promise.all([
+  const [items, collections, tags, itemTags, links, positions] = await Promise.all([
     fetchAll(
       'items',
       'id,category,type,title,source,url,note,image_url,file_path,thumbnail_path,file_name,file_size,mime_type,attachments,collection_id,created_at,deleted_at,deleted_with',
@@ -62,6 +66,7 @@ export async function fetchLibrary(): Promise<Library> {
     fetchAll('tags', 'id,name', ['id']),
     fetchAll('item_tags', 'item_id,tag_id', ['item_id', 'tag_id']),
     fetchAll('item_links', 'id,from_id,to_id,created_at', ['id']),
+    fetchAll('graph_positions', 'item_id,x,y', ['item_id']),
   ])
 
   const tagName = new Map(tags.map((t) => [String(t.id), String(t.name)]))
@@ -82,6 +87,7 @@ export async function fetchLibrary(): Promise<Library> {
       .sort(newestFirst),
     collections: collections.map((r) => rowToCollection(makeCollectionRow(r))).sort(newestFirst),
     links: links.map((r) => rowToLink(makeLinkRow(r))),
+    positions: Object.fromEntries(positions.map(makePositionRow).map((p) => [p.item_id, { x: p.x, y: p.y }])),
   }
 }
 
@@ -269,4 +275,27 @@ export async function createFileItem(userId: string, input: NewFileItem): Promis
     await removeFiles(uploaded)
     throw err
   }
+}
+
+/** Relates two items. The database keeps one connection per pair. */
+export async function addLink(userId: string, fromId: string, toId: string) {
+  const row = { id: uuid(), user_id: userId, from_id: fromId, to_id: toId, created_at: new Date().toISOString() }
+  const { error } = await supabase.from('item_links').insert(row)
+  // Already related, perhaps from the phone
+  if (error && error.code !== '23505') throw new Error(error.message)
+}
+
+export async function removeLinks(linkIds: string[]) {
+  if (linkIds.length > 0) check((await supabase.from('item_links').delete().in('id', linkIds)).error)
+}
+
+export async function savePositions(userId: string, positions: SavedPositions) {
+  const rows = Object.entries(positions).map(([item_id, { x, y }]) => ({ user_id: userId, item_id, x, y }))
+  if (rows.length === 0) return
+  check((await supabase.from('graph_positions').upsert(rows, { onConflict: 'user_id,item_id' })).error)
+}
+
+/** Forgets the whole arrangement, so the graph is arranged automatically again. */
+export async function resetPositions(userId: string) {
+  check((await supabase.from('graph_positions').delete().eq('user_id', userId)).error)
 }
