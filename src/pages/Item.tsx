@@ -8,7 +8,7 @@ import { trashItem, updateItem, type ItemChanges } from '../data/api'
 import { useLibrary } from '../data/library'
 import type { RelicItem } from '../types/models'
 import { getAttachments } from '../utils/attachments'
-import { isDeleted } from '../utils/trash'
+import { activeCollections, isDeleted } from '../utils/trash'
 import { toWebUrl } from '../utils/url'
 
 const toValues = (item: RelicItem): ItemValues => ({
@@ -17,6 +17,7 @@ const toValues = (item: RelicItem): ItemValues => ({
   url: item.url ?? '',
   note: item.note ?? '',
   tags: item.tags.join(', '),
+  collectionId: item.collectionId ?? '',
 })
 
 function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
@@ -30,6 +31,7 @@ function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
     const changes: ItemChanges = {}
     if (values.title !== before.title) changes.title = values.title
     if (values.note !== before.note) changes.note = values.note
+    if (values.collectionId !== before.collectionId) changes.collectionId = values.collectionId || null
     if (values.tags !== before.tags) changes.tags = parseTags(values.tags)
     if (values.category === 'link' && values.url !== before.url) {
       const url = toWebUrl(values.url)
@@ -50,7 +52,7 @@ function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
 
 export default function Item() {
   const { id } = useParams()
-  const { items, loading, error, reload } = useLibrary()
+  const { items, collections, loading, error, reload } = useLibrary()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
@@ -74,6 +76,7 @@ export default function Item() {
   if (editing) return <Editor item={item} onDone={() => setEditing(false)} />
 
   const href = item.url ? toWebUrl(item.url) : null
+  const folder = activeCollections(collections).find((c) => c.id === item.collectionId)
   const files = item.category === 'file' ? getAttachments(item) : []
 
   const remove = async () => {
@@ -97,6 +100,12 @@ export default function Item() {
       )}
       <p className="text-xs font-semibold text-slate-400">
         {item.source ?? item.category} · {item.savedAt}
+        {folder && (
+          <>
+            {' · '}
+            <Link to={`/collections/${folder.id}`} className="text-indigo-500">{folder.name}</Link>
+          </>
+        )}
       </p>
       <h1 className="mt-2 break-words text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
         {item.title}

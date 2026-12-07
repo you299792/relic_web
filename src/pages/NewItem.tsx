@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import ItemForm, { parseTags, type ItemValues } from '../components/ItemForm'
 import Page from '../components/Page'
 import { useAuth } from '../context/AuthContext'
@@ -12,6 +12,7 @@ export default function NewItem() {
   const { user } = useAuth()
   const { items, reload } = useLibrary()
   const navigate = useNavigate()
+  const folder = useSearchParams()[0].get('folder') ?? ''
 
   const warn = (values: ItemValues) => {
     const url = values.category === 'link' ? (toWebUrl(values.url) ?? values.url) : undefined
@@ -31,6 +32,7 @@ export default function NewItem() {
       url: url ?? undefined,
       note: values.note.trim() || undefined,
       tags: parseTags(values.tags),
+      collectionId: values.collectionId || null,
     })
     await reload()
     navigate(`/items/${id}`, { replace: true })
@@ -39,12 +41,12 @@ export default function NewItem() {
   return (
     <Page title="New item" subtitle="Save a link or write a note.">
       <ItemForm
-        initial={{ category: 'link', title: '', url: '', note: '', tags: '' }}
+        initial={{ category: 'link', title: '', url: '', note: '', tags: '', collectionId: folder }}
         chooseCategory
         submitLabel="Save"
         warn={warn}
         onSubmit={save}
-        onCancel={() => navigate('/')}
+        onCancel={() => navigate(folder ? `/collections/${folder}` : '/')}
       />
     </Page>
   )

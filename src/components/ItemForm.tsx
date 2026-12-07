@@ -1,5 +1,8 @@
 import { useState, type FormEvent, type TextareaHTMLAttributes } from 'react'
 import { AuthField as Field, Notice } from './auth'
+import { useLibrary } from '../data/library'
+import { activeCollections } from '../utils/trash'
+import { folderTree } from '../utils/folders'
 
 export interface ItemValues {
   category: 'link' | 'note' | 'file'
@@ -8,6 +11,8 @@ export interface ItemValues {
   note: string
   /** As typed: separated by commas or spaces. */
   tags: string
+  /** Empty for no folder. */
+  collectionId: string
 }
 
 export const parseTags = (text: string) => text.split(/[,\s]+/).filter(Boolean)
@@ -42,6 +47,7 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const folders = folderTree(activeCollections(useLibrary().collections))
 
   const set = (field: keyof ItemValues) => (value: string) => {
     setWarning(null)
@@ -123,6 +129,24 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
         placeholder={values.category === 'note' ? 'Write your note, idea or snippet here…' : 'Key takeaways or thoughts…'}
       />
       <Field label="Tags" value={values.tags} onChange={set('tags')} placeholder="e.g. design, reading, work" />
+
+      <label className="mb-4 block">
+        <span className="mb-2 block text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">
+          Folder
+        </span>
+        <select
+          value={values.collectionId}
+          onChange={(e) => set('collectionId')(e.target.value)}
+          className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3.5 text-[15px] font-medium text-slate-800 dark:text-slate-100"
+        >
+          <option value="">No folder</option>
+          {folders.map(({ folder, depth }) => (
+            <option key={folder.id} value={folder.id}>
+              {'\u00a0\u00a0\u00a0'.repeat(depth) + folder.name}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className="mt-6 flex gap-3">
         <button

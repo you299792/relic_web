@@ -16,6 +16,7 @@ import {
 } from '../services/sync-rows'
 import type { Collection, ItemCategory, ItemLink, RelicItem } from '../types/models'
 import { formatSavedAt } from '../utils/date'
+import { folderTreeIds } from '../utils/trash'
 import { deriveLinkMeta } from '../utils/url'
 import { uuid } from '../utils/uuid'
 
@@ -175,4 +176,52 @@ export async function createFolder(userId: string, name: string, color: string, 
 
 export async function updateFolder(id: string, changes: { name?: string; color?: string }) {
   check((await supabase.from('collections').update(changes).eq('id', id)).error)
+}
+
+/**
+ * Moves a folder and its subfolders to Recently Deleted. With `withItems`, the items in them
+ * go too; otherwise they stay and remember their folder. The same rules as the app.
+ */
+export async function trashFolder(all: Collection[], rootId: string, withItems: boolean) {
+  const ids = folderTreeIds(all, rootId)
+  if (ids.length === 0) return
+  // The same time for both, so they expire and are restored together
+  const gone = { deleted_at: new Date().toISOString(), deleted_with: rootId }
+  // Folders first: if interrupted, no item is deleted without its folder
+  check((await supabase.from('collections').update(gone).in('id', ids)).error)
+  if (withItems) {
+    check((await supabase.from('items').update(gone).in('collection_id', ids).is('deleted_at', null)).error)
+  }
+}
+
+async function tagId(name: string): Promise<string | null> {
+  const { data, error } = await supabase.from('tags').select('id').eq('name', name)
+  check(error)
+  return data?.[0]?.id ?? null
+}
+
+/** Removes a tag from every item. The items themselves are kept. */
+export async function deleteTag(name: string) {
+  check((await supabase.from('tags').delete().eq('name', name)).error)
+}
+
+/** Renames a tag on every item. If the new name is already a tag, the two are merged. */
+export async function renameTag(userId: string, from: string, to: string) {
+  const [fromId, toId] = await Promise.all([tagId(from), tagId(to)])
+  if (!fromId || from === to) return
+  if (!toId) {
+    check((await supabase.from('tags').update({ name: to }).eq('id', fromId)).error)
+    return
+  }
+  const tagged = await fetchAll('item_tags', 'item_id,tag_id', ['item_id', 'tag_id'])
+  const rows = tagged
+    .filter((row) => row.tag_id === fromId)
+    .map((row) => ({ user_id: userId, item_id: row.item_id, tag_id: toId }))
+  if (rows.length > 0) {
+    // An item that had both tags already has this row
+    const options = { onConflict: 'item_id,tag_id', ignoreDuplicates: true }
+    check((await supabase.from('item_tags').upsert(rows, options)).error)
+  }
+  // Deleting the old tag also removes its remaining links to items
+  await deleteTag(from)
 }

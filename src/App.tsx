@@ -4,6 +4,8 @@ import Layout from './components/Layout'
 import Page from './components/Page'
 import { useAuth } from './context/AuthContext'
 import Account from './pages/Account'
+import Collection from './pages/Collection'
+import Collections from './pages/Collections'
 import ForgotPassword from './pages/ForgotPassword'
 import Home from './pages/Home'
 import Item from './pages/Item'
@@ -11,6 +13,7 @@ import NewItem from './pages/NewItem'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ResetPassword from './pages/ResetPassword'
+import Tags from './pages/Tags'
 
 /** Shows a page only to someone who is signed in, or only to someone who isn't. */
 function Only({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
@@ -28,9 +31,10 @@ function App() {
         <Route path="/items/new" element={<NewItem />} />
         <Route path="/items/:id" element={<Item />} />
         <Route path="/search" element={<Page title="Search" subtitle="Find anything in your archive." />} />
-        <Route path="/collections" element={<Page title="Collections" subtitle="Your folders." />} />
+        <Route path="/collections" element={<Collections />} />
+        <Route path="/collections/:id" element={<Collection />} />
         <Route path="/relations" element={<Page title="Relations" subtitle="How your items connect." />} />
-        <Route path="/tags" element={<Page title="Tags" subtitle="Rename or delete your tags." />} />
+        <Route path="/tags" element={<Tags />} />
         <Route path="/trash" element={<Page title="Recently Deleted" subtitle="Items are kept for 30 days." />} />
         <Route path="/account" element={<Account />} />
       </Route>
