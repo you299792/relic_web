@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import Empty from '../components/Empty'
 import Graph, { CATEGORY_COLORS } from '../components/Graph'
 import Page from '../components/Page'
+import { useDialog } from '../components/Dialog'
 import { useAuth } from '../context/AuthContext'
 import { resetPositions, savePositions } from '../data/api'
 import { useLibrary } from '../data/library'
@@ -44,6 +45,7 @@ export default function Relations() {
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<ReadonlySet<ItemCategory>>(new Set())
   const [highlight, setHighlight] = useState<string | null>(null)
+  const dialog = useDialog()
   const graph = useMemo(() => buildGraph(items.filter((i) => !isDeleted(i)), links), [items, links])
 
   const shown = graph.nodes.filter((n) => !hidden.has(n.item.category))
@@ -66,7 +68,7 @@ export default function Relations() {
   }
 
   const reset = async () => {
-    if (!user || !window.confirm('Arrange the graph automatically again? Your arrangement is forgotten.')) return
+    if (!user || !(await dialog.confirm({ title: 'Reset the arrangement?', message: 'The graph is arranged automatically again, and where you put things is forgotten.', confirmLabel: 'Reset' }))) return
     setFailed(null)
     try {
       await resetPositions(user.id)

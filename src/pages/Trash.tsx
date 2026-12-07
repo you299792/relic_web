@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FileText, Folder, Trash2 } from 'lucide-react'
 import Empty from '../components/Empty'
 import Page from '../components/Page'
+import { useDialog } from '../components/Dialog'
 import { useLibrary } from '../data/library'
 import { deleteFolderForever, deleteItemsForever, emptyTrash, restoreFolder, restoreItem } from '../data/trash'
 import { daysLeft, isDeleted, trashedFolderRoots } from '../utils/trash'
@@ -21,6 +22,7 @@ export default function Trash() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
+  const dialog = useDialog()
 
   const folders = trashedFolderRoots(collections)
   const folderIds = new Set(folders.map((f) => f.id))
@@ -65,14 +67,14 @@ export default function Trash() {
     setBusy(false)
   }
 
-  const confirmRemove = (entry: Entry) => {
-    if (window.confirm(`Delete “${entry.name}” for good? This can’t be undone.`)) void run(entry.remove)
+  const confirmRemove = async (entry: Entry) => {
+    const sure = await dialog.confirm({ title: 'Delete for good?', message: `“${entry.name}” can’t be brought back.`, confirmLabel: 'Delete forever', danger: true })
+    if (sure) await run(entry.remove)
   }
 
-  const confirmEmpty = () => {
-    if (window.confirm('Delete everything here for good? This can’t be undone.')) {
-      void run(() => emptyTrash(items, collections))
-    }
+  const confirmEmpty = async () => {
+    const sure = await dialog.confirm({ title: 'Empty Recently Deleted?', message: 'Everything here is deleted for good. This can’t be undone.', confirmLabel: 'Delete everything', danger: true })
+    if (sure) await run(() => emptyTrash(items, collections))
   }
 
   return (

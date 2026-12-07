@@ -5,6 +5,7 @@ import FileList from '../components/FileList'
 import ItemForm, { parseTags, type ItemValues } from '../components/ItemForm'
 import RelatedItems from '../components/RelatedItems'
 import Page from '../components/Page'
+import { useDialog } from '../components/Dialog'
 import { useAuth } from '../context/AuthContext'
 import { trashItem, updateItem, type ItemChanges } from '../data/api'
 import { useSignedUrl } from '../data/files'
@@ -60,6 +61,7 @@ export default function Item() {
   const { items, collections, loading, error, reload } = useLibrary()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
+  const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
   const item = items.find((i) => i.id === id && !isDeleted(i))
   const thumbnail = useSignedUrl(item?.thumbnailPath)
@@ -86,7 +88,8 @@ export default function Item() {
   const files = item.category === 'file' ? getAttachments(item) : []
 
   const remove = async () => {
-    if (!window.confirm(`Move “${item.title}” to Recently Deleted?`)) return
+    const sure = await dialog.confirm({ title: 'Delete this item?', message: `“${item.title}” moves to Recently Deleted, where it’s kept for 30 days.`, confirmLabel: 'Delete', danger: true })
+    if (!sure) return
     setFailed(null)
     try {
       await trashItem(item.id)

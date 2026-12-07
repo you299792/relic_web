@@ -3,18 +3,17 @@ import { ChevronRight, Folder as FolderIcon, Pencil, Trash2 } from 'lucide-react
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Folders from '../components/Folders'
 import ItemGrid from '../components/ItemGrid'
+import { useDialog } from '../components/Dialog'
 import { trashFolder, updateFolder } from '../data/api'
 import { useLibrary } from '../data/library'
 import { activeCollections, folderTreeIds, isDeleted } from '../utils/trash'
 import { folderPath } from '../utils/folders'
 
-const plain = 'cursor-pointer rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-bold text-slate-700 dark:text-slate-200'
-
 export default function Collection() {
   const { id = '' } = useParams()
   const { collections, items, loading, error, reload } = useLibrary()
   const navigate = useNavigate()
-  const [deleting, setDeleting] = useState(false)
+  const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
 
   const active = activeCollections(collections)
@@ -47,8 +46,8 @@ export default function Collection() {
     }
   }
 
-  const rename = () => {
-    const name = window.prompt('Rename folder', folder.name)?.trim()
+  const rename = async () => {
+    const name = await dialog.prompt({ title: 'Rename folder', label: 'Folder name', initial: folder.name, confirmLabel: 'Rename' })
     if (name && name !== folder.name) void change(() => updateFolder(id, { name }))
   }
 
@@ -57,6 +56,23 @@ export default function Collection() {
     if (await change(() => trashFolder(collections, id, withItems))) {
       navigate(parent ? `/collections/${parent}` : '/collections', { replace: true })
     }
+  }
+
+  const askToDelete = async () => {
+    const answer = await dialog.choose({
+      title: `Delete “${folder.name}”?`,
+      message:
+        `This folder${treeIds.size > 1 ? ' and its subfolders' : ''} will move to Recently Deleted.` +
+        (treeItems > 0 ? ' Choose what happens to the items inside.' : ''),
+      actions:
+        treeItems > 0
+          ? [
+              { value: 'folder', label: 'Folder only (items stay on Home)', tone: 'plain' },
+              { value: 'all', label: `Folder and its ${treeItems} ${treeItems === 1 ? 'item' : 'items'}`, tone: 'danger' },
+            ]
+          : [{ value: 'folder', label: 'Delete folder', tone: 'danger' }],
+    })
+    if (answer) await remove(answer.value === 'all')
   }
 
   const action =
@@ -86,37 +102,16 @@ export default function Collection() {
             </p>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={rename} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
+            <button type="button" onClick={() => void rename()} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
               <Pencil size={14} /> Rename
             </button>
-            <button type="button" onClick={() => setDeleting(true)} className={`${action} text-red-500 hover:border-red-500`}>
+            <button type="button" onClick={() => void askToDelete()} className={`${action} text-red-500 hover:border-red-500`}>
               <Trash2 size={14} /> Delete folder
             </button>
           </div>
         </div>
       </header>
 
-      {deleting && (
-        <div className="mb-6 rounded-2xl border border-red-300 dark:border-red-900 p-4">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Move this folder{treeIds.size > 1 ? ' and its subfolders' : ''} to Recently Deleted?
-            {treeItems > 0 && ' Choose what happens to the items inside.'}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <button type="button" onClick={() => void remove(false)} className={plain}>
-              {treeItems > 0 ? 'Folder only (items stay on Home)' : 'Delete'}
-            </button>
-            {treeItems > 0 && (
-              <button type="button" onClick={() => void remove(true)} className="cursor-pointer rounded-xl bg-red-500 px-4 py-2 text-sm font-bold text-white">
-                Folder and its {treeItems} {treeItems === 1 ? 'item' : 'items'}
-              </button>
-            )}
-            <button type="button" onClick={() => setDeleting(false)} className="cursor-pointer text-sm font-bold text-slate-500">
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
       {failed && <p role="alert" className="mb-4 text-sm text-red-500">{failed}</p>}
 
       <Folders key={id} parentId={id} />

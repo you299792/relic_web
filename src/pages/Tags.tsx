@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import Empty from '../components/Empty'
 import ItemGrid from '../components/ItemGrid'
 import Page from '../components/Page'
+import { useDialog } from '../components/Dialog'
 import { useAuth } from '../context/AuthContext'
 import { deleteTag, renameTag } from '../data/api'
 import { useLibrary } from '../data/library'
@@ -30,6 +31,7 @@ export default function Tags() {
   const [failed, setFailed] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<(typeof SORTS)[number]['key']>('used')
+  const dialog = useDialog()
   const selected = params.get('tag')
 
   const active = items.filter((i) => !isDeleted(i))
@@ -56,16 +58,17 @@ export default function Tags() {
   }
 
   const rename = async (tag: string) => {
+    const typed = await dialog.prompt({ title: `Rename #${tag}`, message: 'Every item with this tag gets the new name.', label: 'Tag name', initial: tag, confirmLabel: 'Rename' })
     // Lowercase without "#", the same as when a tag is added to an item
-    const next = window.prompt(`Rename #${tag}`, tag)?.trim().toLowerCase().replace(/^#/, '').replace(/[,\s]+/g, '-')
+    const next = typed?.toLowerCase().replace(/^#/, '').replace(/[,\s]+/g, '-')
     if (!user || !next || next === tag) return
-    if (counts.has(next) && !window.confirm(`#${next} already exists. Merge #${tag} into it?`)) return
+    if (counts.has(next) && !(await dialog.confirm({ title: 'Merge tags?', message: `#${next} already exists. Items tagged #${tag} move into it.`, confirmLabel: 'Merge' }))) return
     // An open tag stays open under its new name
     if ((await change(() => renameTag(user.id, tag, next))) && selected === tag) setParams({ tag: next }, { replace: true })
   }
 
   const remove = async (tag: string) => {
-    if (!window.confirm(`Remove #${tag} from every item? The items are kept.`)) return
+    if (!(await dialog.confirm({ title: `Delete #${tag}?`, message: 'It’s removed from every item. The items are kept.', confirmLabel: 'Delete tag', danger: true }))) return
     if ((await change(() => deleteTag(tag))) && selected === tag) setParams({}, { replace: true })
   }
 
