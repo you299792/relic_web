@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bookmark, BookmarkCheck, RefreshCw, Sparkles } from 'lucide-react'
+import {
+  Bookmark, BookmarkCheck, Briefcase, Clapperboard, Cpu, FlaskConical, Gamepad2, Globe, Heart, LayoutGrid,
+  Music, PenTool, RefreshCw, Shirt, Sparkles, Star, TrendingUp, Trophy, Tv, type LucideIcon,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { createItem, trashItem } from '../data/api'
 import { useLibrary } from '../data/library'
@@ -25,41 +28,87 @@ interface Result {
   failed: boolean
 }
 
-function ArticleCard({ article, saved, busy, onToggle }: { article: DiscoverArticle; saved: boolean; busy: boolean; onToggle: () => void }) {
+const CATEGORY_ICONS: Record<DiscoverCategory, LucideIcon> = {
+  all: LayoutGrid,
+  trending: TrendingUp,
+  movies: Clapperboard,
+  gaming: Gamepad2,
+  music: Music,
+  sports: Trophy,
+  anime: Tv,
+  celebrity: Star,
+  fashion: Shirt,
+  tech: Cpu,
+  design: PenTool,
+  science: FlaskConical,
+  business: Briefcase,
+  world: Globe,
+  foryou: Heart,
+}
+
+/** Stands in for a missing picture; one source always gets the same colors. */
+const COVERS = ['from-indigo-500 to-violet-600', 'from-amber-400 to-orange-600', 'from-emerald-400 to-teal-600', 'from-pink-500 to-rose-600', 'from-sky-400 to-blue-600']
+const cover = (source: string) => COVERS[[...source].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COVERS.length]
+
+function ArticleCard({ article, featured, saved, busy, onToggle }: { article: DiscoverArticle; featured: boolean; saved: boolean; busy: boolean; onToggle: () => void }) {
   const [broken, setBroken] = useState(false)
   // Feeds are other people's data: only a normal web address is ever followed
   const href = toWebUrl(article.url)
 
   return (
-    <li className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-      {article.image && !broken && (
-        <img src={article.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="h-36 w-full object-cover" />
-      )}
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-3 font-bold text-slate-900 dark:text-slate-100">
+    <li
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-xl ${
+        featured ? 'col-span-full md:min-h-72 md:flex-row' : ''
+      }`}
+    >
+      <div className={`relative shrink-0 overflow-hidden ${featured ? 'h-52 md:h-auto md:w-3/5' : 'h-40'}`}>
+        {article.image && !broken ? (
+          <img
+            src={article.image}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setBroken(true)}
+            className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className={`absolute inset-0 flex items-center justify-center bg-linear-to-br text-5xl font-extrabold uppercase text-white/80 ${cover(article.source)}`}>
+            {article.source.charAt(0)}
+          </div>
+        )}
+      </div>
+      <div className={`flex min-w-0 flex-1 flex-col ${featured ? 'p-6 md:justify-center' : 'p-4'}`}>
+        <p className="flex items-center gap-2 text-xs font-semibold text-slate-400">
+          <span className="min-w-0 truncate text-indigo-500 dark:text-indigo-400">{article.source}</span>
+          <span className="shrink-0">{timeAgo(article.publishedAt)}</span>
+        </p>
+        <h3 className={`mt-2 break-words font-bold leading-snug text-slate-900 dark:text-slate-100 ${featured ? 'line-clamp-4 text-2xl' : 'line-clamp-3'}`}>
           {href ? (
-            <a href={href} target="_blank" rel="noreferrer" className="hover:underline">{article.title}</a>
+            // Stretched over the whole card
+            <a href={href} target="_blank" rel="noreferrer" className="after:absolute after:inset-0">{article.title}</a>
           ) : (
             article.title
           )}
         </h3>
-        {article.summary && <p className="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{article.summary}</p>}
-        <div className="mt-auto flex items-center gap-2 pt-3 text-xs font-semibold text-slate-400">
-          <span className="min-w-0 truncate">{article.source}</span>
-          <span className="shrink-0">{timeAgo(article.publishedAt)}</span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onToggle}
-            aria-pressed={saved}
-            aria-label={saved ? 'Remove from saved' : 'Save to Relic'}
-            title={saved ? 'Remove from saved' : 'Save to Relic'}
-            className={`ml-auto shrink-0 cursor-pointer disabled:opacity-40 ${saved ? 'text-indigo-500' : 'text-slate-400'}`}
-          >
-            {saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
-          </button>
-        </div>
+        {article.summary && (
+          <p className={`mt-2 break-words text-sm leading-relaxed text-slate-500 dark:text-slate-400 ${featured ? 'line-clamp-4' : 'line-clamp-2'}`}>
+            {article.summary}
+          </p>
+        )}
       </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onToggle}
+        aria-pressed={saved}
+        aria-label={saved ? 'Remove from saved' : 'Save to Relic'}
+        title={saved ? 'Remove from saved' : 'Save to Relic'}
+        className={`absolute top-3 right-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-md disabled:opacity-40 ${
+          saved ? 'bg-indigo-600 text-white' : 'bg-white/90 dark:bg-slate-950/80 text-slate-600 dark:text-slate-200 hover:text-indigo-500'
+        }`}
+      >
+        {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+      </button>
     </li>
   )
 }
@@ -148,38 +197,55 @@ export default function Discover({ query }: { query: string }) {
   const label = DISCOVER_CATEGORIES.find((c) => c.key === category)?.label
 
   return (
-    <section className="mt-10">
-      <div className="mb-3 flex items-center gap-2">
-        <Sparkles size={18} className="text-indigo-500" />
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+    <section className="mt-12">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
+          <Sparkles size={20} />
+        </span>
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
           {text ? 'From the web' : category === 'foryou' ? 'Discover for you' : category === 'all' ? 'Discover' : label}
         </h2>
-        <button type="button" aria-label="Refresh feed" onClick={() => setRefresh((n) => n + 1)} className="ml-auto cursor-pointer text-slate-400 hover:text-indigo-500">
-          <RefreshCw size={16} />
+        <button
+          type="button"
+          onClick={() => setRefresh((n) => n + 1)}
+          className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-indigo-400 hover:text-indigo-500"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
 
       {!text && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {DISCOVER_CATEGORIES.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              aria-pressed={category === option.key}
-              onClick={() => setCategory(option.key)}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold ${
-                category === option.key ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+        <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] xl:flex-wrap">
+          {DISCOVER_CATEGORIES.map((option) => {
+            const Icon = CATEGORY_ICONS[option.key]
+            return (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={category === option.key}
+                onClick={() => setCategory(option.key)}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold ${
+                  category === option.key
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+                }`}
+              >
+                <Icon size={13} />
+                {option.label}
+              </button>
+            )
+          })}
         </div>
       )}
 
       {saveFailed && <p role="alert" className="mb-3 text-sm text-red-500">Couldn’t save that. Try again.</p>}
       {loading ? (
-        <p className="text-sm text-slate-400">Loading articles…</p>
+        // The shape of what is coming
+        <div role="status" aria-label="Loading articles" className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4">
+          {[0, 1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="h-72 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-900" />
+          ))}
+        </div>
       ) : result.failed ? (
         <p className="text-sm text-slate-400">Couldn’t load articles. Check your connection, then refresh.</p>
       ) : result.articles.length === 0 ? (
@@ -187,10 +253,11 @@ export default function Discover({ query }: { query: string }) {
       ) : (
         <>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {result.articles.slice(0, count).map((article) => (
+            {result.articles.slice(0, count).map((article, index) => (
               <ArticleCard
                 key={article.id}
                 article={article}
+                featured={index === 0}
                 saved={copies(article.url).some((i) => !isDeleted(i))}
                 busy={busyUrl === article.url}
                 onToggle={() => void toggle(article)}

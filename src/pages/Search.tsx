@@ -1,11 +1,27 @@
-import { Search as SearchIcon } from 'lucide-react'
+import { FileText, Image, LayoutGrid, Link as LinkIcon, Newspaper, Search as SearchIcon, SearchX, X, type LucideIcon } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import Discover from '../components/Discover'
+import Empty from '../components/Empty'
 import ItemGrid from '../components/ItemGrid'
-import Page from '../components/Page'
 import { useLibrary } from '../data/library'
-import { popularTags, searchItems, SEARCH_FILTERS } from '../utils/search'
+import { popularTags, searchItems, SEARCH_FILTERS, type SearchFilter } from '../utils/search'
 import { activeCollections, isDeleted } from '../utils/trash'
+
+const FILTER_ICONS: Record<SearchFilter, LucideIcon> = {
+  All: LayoutGrid,
+  Articles: Newspaper,
+  Images: Image,
+  Notes: FileText,
+  Links: LinkIcon,
+}
+
+const TAG_TINTS = [
+  'bg-indigo-500/15 text-indigo-500',
+  'bg-amber-500/15 text-amber-500',
+  'bg-emerald-500/15 text-emerald-500',
+  'bg-pink-500/15 text-pink-500',
+  'bg-sky-500/15 text-sky-500',
+]
 
 export default function Search() {
   const { items, collections, loading, error } = useLibrary()
@@ -24,58 +40,104 @@ export default function Search() {
   const live = items.filter((i) => !isDeleted(i))
   const folderNames = new Map(activeCollections(collections).map((c) => [c.id, c.name]))
   const searching = !!query.trim() || filter !== 'All'
+  const results = searching ? searchItems(live, query, filter, folderNames) : []
   const tags = popularTags(live, 10)
 
   return (
-    <Page title="Search" subtitle="Find anything in your archive.">
-      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 focus-within:border-indigo-600">
-        <SearchIcon size={18} className="text-slate-400" />
-        <input
-          type="search"
-          autoFocus
-          aria-label="Search"
-          placeholder="Search items, tags, notes..."
-          value={query}
-          onChange={(e) => update(e.target.value, filter)}
-          className="min-w-0 flex-1 bg-transparent py-3.5 text-[15px] font-medium text-slate-800 dark:text-slate-100 outline-none"
-        />
-      </div>
-      <div className="my-4 flex flex-wrap gap-2">
-        {SEARCH_FILTERS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={filter === option}
-            onClick={() => update(query, option)}
-            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-bold ${
-              filter === option ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
+    <>
+      <header className="rounded-3xl border border-indigo-100 dark:border-indigo-900/50 bg-linear-to-br from-indigo-100 via-white to-pink-50 dark:from-indigo-950 dark:via-slate-900 dark:to-slate-900 px-5 py-8 text-center sm:px-8 sm:py-10">
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">Search</h1>
+        <p className="mt-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
+          Find anything in your archive, or something new on the web.
+        </p>
+        <div className="mx-auto mt-6 flex max-w-2xl items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-5 shadow-lg shadow-indigo-500/10 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/20">
+          <SearchIcon size={20} className="shrink-0 text-indigo-500" />
+          <input
+            type="search"
+            autoFocus
+            aria-label="Search"
+            placeholder="Search items, tags, notes..."
+            value={query}
+            onChange={(e) => update(e.target.value, filter)}
+            className="min-w-0 flex-1 bg-transparent py-4 text-base font-medium text-slate-800 dark:text-slate-100 outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button type="button" aria-label="Clear search" onClick={() => update('', filter)} className="cursor-pointer text-slate-400 hover:text-indigo-500">
+              <X size={18} />
+            </button>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {SEARCH_FILTERS.map((option) => {
+            const Icon = FILTER_ICONS[option]
+            const active = filter === option
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={active}
+                onClick={() => update(query, option)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold ${
+                  active
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+                }`}
+              >
+                <Icon size={14} />
+                {option}
+                {!loading && (
+                  <span className={`text-xs ${active ? 'text-indigo-200' : 'text-slate-400'}`}>
+                    {searchItems(live, query, option, folderNames).length}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </header>
 
-      {error && <p role="alert" className="mb-4 text-sm text-red-500">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-red-500">{error}</p>}
       {loading ? (
-        <p className="text-sm text-slate-400">Loading…</p>
+        <p className="mt-6 text-sm text-slate-400">Loading…</p>
       ) : searching ? (
-        <ItemGrid items={searchItems(live, query, filter, folderNames)} empty="Nothing matches." />
+        <section className="mt-8">
+          <h2 className="mb-4 font-bold break-words text-slate-800 dark:text-slate-100">
+            {results.length} {results.length === 1 ? 'result' : 'results'}
+            {query.trim() && <span className="font-medium text-slate-400"> for “{query.trim()}”</span>}
+          </h2>
+          {results.length > 0 ? (
+            <ItemGrid items={results} empty="" />
+          ) : (
+            <Empty icon={SearchX}>Nothing in your archive matches. Try another word or filter.</Empty>
+          )}
+        </section>
       ) : (
         tags.length > 0 && (
-          <>
-            <h2 className="mt-6 mb-3 font-bold text-slate-800 dark:text-slate-100">Suggested Tags</h2>
-            <div className="flex flex-wrap gap-2">
-              {tags.map((tag) => (
-                <button key={tag} type="button" onClick={() => update(`#${tag}`, filter)} className="cursor-pointer text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-                  #{tag}
-                </button>
-              ))}
+          <section className="mt-8">
+            <h2 className="mb-3 font-bold text-slate-800 dark:text-slate-100">Browse by tag</h2>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+              {tags.map((tag, index) => {
+                const count = live.filter((i) => i.tags.includes(tag)).length
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => update(`#${tag}`, filter)}
+                    className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-left transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-lg"
+                  >
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${TAG_TINTS[index % TAG_TINTS.length]}`}>#</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{tag}</span>
+                      <span className="block text-xs text-slate-400">{count} {count === 1 ? 'item' : 'items'}</span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
-          </>
+          </section>
         )
       )}
       {!loading && !error && <Discover query={query} />}
-    </Page>
+    </>
   )
 }
