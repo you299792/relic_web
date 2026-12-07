@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+
+/* The same colours as the mobile app */
+@theme {
+  --color-relic-bg: #f8fafc;
+  --color-relic-card: #ffffff;
+  --color-relic-accent: #6366f1;
+  --color-relic-text: #0f172a;
+  --color-relic-textMuted: #64748b;
+  --color-relic-border: #e2e8f0;
+}
