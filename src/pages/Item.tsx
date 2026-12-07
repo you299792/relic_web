@@ -97,7 +97,7 @@ export default function Item() {
   }
 
   return (
-    <article>
+    <article className="max-w-3xl">
       {back}
       {(item.image || thumbnail) && (
         <img src={item.image || thumbnail || undefined} alt="" referrerPolicy="no-referrer" className="mb-6 max-h-80 w-full rounded-2xl object-cover" />

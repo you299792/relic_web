@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { Waypoints } from 'lucide-react'
+import Empty from '../components/Empty'
 import Graph, { CATEGORY_COLORS } from '../components/Graph'
 import Page from '../components/Page'
 import { useAuth } from '../context/AuthContext'
@@ -44,7 +46,7 @@ export default function Relations() {
       {loading ? (
         <p className="text-sm text-slate-400">Loading…</p>
       ) : graph.nodes.length === 0 ? (
-        <p className="text-sm text-slate-400">No relations yet. Open an item and add a related item.</p>
+        <Empty icon={Waypoints}>No relations yet. Open an item and add a related item.</Empty>
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold text-slate-500 dark:text-slate-400">

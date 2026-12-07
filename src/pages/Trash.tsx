@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { FileText, Folder } from 'lucide-react'
+import { FileText, Folder, Trash2 } from 'lucide-react'
+import Empty from '../components/Empty'
 import Page from '../components/Page'
 import { useLibrary } from '../data/library'
 import { deleteFolderForever, deleteItemsForever, emptyTrash, restoreFolder, restoreItem } from '../data/trash'
@@ -80,13 +81,13 @@ export default function Trash() {
       {loading ? (
         <p className="text-sm text-slate-400">Loading…</p>
       ) : entries.length === 0 ? (
-        <p className="text-sm text-slate-400">Nothing here.</p>
+        <Empty icon={Trash2}>Nothing here. Deleted items stay for 30 days.</Empty>
       ) : (
         <>
           <button type="button" disabled={busy} onClick={confirmEmpty} className="mb-4 cursor-pointer text-sm font-bold text-red-500 disabled:opacity-50">
             Empty Recently Deleted
           </button>
-          <ul className="divide-y divide-slate-200 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <ul className="max-w-3xl divide-y divide-slate-200 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             {entries.map((entry) => {
               const days = daysLeft(entry.deletedAt, now)
               const Icon = entry.folder ? Folder : FileText

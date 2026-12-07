@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Folders from '../components/Folders'
 import ItemGrid from '../components/ItemGrid'
@@ -72,12 +71,6 @@ export default function Collection() {
       </nav>
       <Page title={folder.name} subtitle={`${inside.length} ${inside.length === 1 ? 'item' : 'items'}`}>
         <div className="mb-6 flex flex-wrap gap-3">
-          <Link
-            to={`/items/new?folder=${id}`}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white"
-          >
-            <Plus size={16} /> New item
-          </Link>
           <button type="button" onClick={rename} className={plain}>Rename</button>
           <button type="button" onClick={() => setDeleting(true)} className="cursor-pointer px-2 text-sm font-bold text-red-500">
             Delete folder

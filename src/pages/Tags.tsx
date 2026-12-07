@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Tag } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import Empty from '../components/Empty'
 import ItemGrid from '../components/ItemGrid'
 import Page from '../components/Page'
 import { useAuth } from '../context/AuthContext'
@@ -56,7 +58,7 @@ export default function Tags() {
           <ItemGrid items={active.filter((i) => i.tags.includes(selected))} empty="No items have this tag." />
         </>
       ) : tags.length === 0 ? (
-        <p className="text-sm text-slate-400">No tags yet.</p>
+        <Empty icon={Tag}>No tags yet. Add some when you save an item.</Empty>
       ) : (
         <ul className="max-w-xl divide-y divide-slate-200 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           {tags.map(([tag, count]) => (
