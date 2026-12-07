@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { fetchLibrary, type Library } from './api'
+import { purgeExpired } from './trash'
 
 interface LibraryValue extends Library {
   loading: boolean
@@ -20,11 +21,22 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   })
   // Only the newest read is used, so a slow older one can't put old data back
   const latest = useRef(0)
+  const purged = useRef(false)
 
   const reload = useCallback(async () => {
     const run = ++latest.current
     try {
-      const library = await fetchLibrary()
+      let library = await fetchLibrary()
+      // Once a visit, as the app does: clears what has been deleted for 30 days
+      if (!purged.current) {
+        purged.current = true
+        const changed = await purgeExpired(library.items, library.collections).catch((err) => {
+          // Nothing is lost if this fails; it runs again next time
+          console.warn('Failed to clear expired items:', err)
+          return false
+        })
+        if (changed) library = await fetchLibrary()
+      }
       if (run === latest.current) setState({ ...library, loading: false, error: null })
     } catch (err) {
       console.error('Failed to load the library:', err)

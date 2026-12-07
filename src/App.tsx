@@ -13,7 +13,9 @@ import NewItem from './pages/NewItem'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ResetPassword from './pages/ResetPassword'
+import Search from './pages/Search'
 import Tags from './pages/Tags'
+import Trash from './pages/Trash'
 
 /** Shows a page only to someone who is signed in, or only to someone who isn't. */
 function Only({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
@@ -30,12 +32,12 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/items/new" element={<NewItem />} />
         <Route path="/items/:id" element={<Item />} />
-        <Route path="/search" element={<Page title="Search" subtitle="Find anything in your archive." />} />
+        <Route path="/search" element={<Search />} />
         <Route path="/collections" element={<Collections />} />
         <Route path="/collections/:id" element={<Collection />} />
         <Route path="/relations" element={<Page title="Relations" subtitle="How your items connect." />} />
         <Route path="/tags" element={<Tags />} />
-        <Route path="/trash" element={<Page title="Recently Deleted" subtitle="Items are kept for 30 days." />} />
+        <Route path="/trash" element={<Trash />} />
         <Route path="/account" element={<Account />} />
       </Route>
       <Route path="/login" element={<Only signedIn={false}><Login /></Only>} />
