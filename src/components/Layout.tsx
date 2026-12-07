@@ -1,5 +1,6 @@
 import { Folder, House, Search, Tag, Trash2, User, Waypoints } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { LibraryProvider } from '../data/library'
 
 const SECTIONS = [
   { to: '/', label: 'Home', icon: House },
@@ -42,7 +43,9 @@ export default function Layout() {
       </aside>
       <main className="min-w-0 flex-1 p-6 md:p-10">
         <div className="mx-auto max-w-4xl">
-          <Outlet />
+          <LibraryProvider>
+            <Outlet />
+          </LibraryProvider>
         </div>
       </main>
     </div>

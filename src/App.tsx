@@ -5,6 +5,7 @@ import Page from './components/Page'
 import { useAuth } from './context/AuthContext'
 import Account from './pages/Account'
 import ForgotPassword from './pages/ForgotPassword'
+import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ResetPassword from './pages/ResetPassword'
@@ -21,7 +22,7 @@ function App() {
   return (
     <Routes>
       <Route element={<Only signedIn><Layout /></Only>}>
-        <Route path="/" element={<Page title="Home" subtitle="Your saved links, notes and files." />} />
+        <Route path="/" element={<Home />} />
         <Route path="/search" element={<Page title="Search" subtitle="Find anything in your archive." />} />
         <Route path="/collections" element={<Page title="Collections" subtitle="Your folders." />} />
         <Route path="/relations" element={<Page title="Relations" subtitle="How your items connect." />} />
