@@ -7,6 +7,7 @@ import ItemForm, { parseTags, type ItemValues } from '../components/ItemForm'
 import RelatedItems from '../components/RelatedItems'
 import Page from '../components/Page'
 import { useDialog } from '../components/Dialog'
+import Dropdown, { Divider, Entry, Panel } from '../components/Dropdown'
 import { useAuth } from '../context/AuthContext'
 import { setHidden, trashItem, updateItem, type ItemChanges } from '../data/api'
 import { useSignedUrl } from '../data/files'
@@ -158,44 +159,64 @@ export default function Item() {
       {item.hiddenAt && (
         <p className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-200/70 dark:bg-slate-800 px-4 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300">
           <EyeOff size={16} /> Hidden from Home and folders.
+          <button type="button" onClick={() => void toggleHidden()} className="ml-auto cursor-pointer font-bold text-indigo-600 dark:text-indigo-400">
+            Unhide
+          </button>
         </p>
       )}
       <header className={`${panel} mb-4 sm:p-7`} style={{ backgroundImage: `linear-gradient(135deg, ${color}33, ${color}08 70%)` }}>
-        <p className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+        <div className="flex items-start gap-3">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 self-center text-xs font-bold text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-white" style={{ background: color }}>
             <TypeIcon size={13} /> {type.label}
           </span>
           <span className="break-all">{item.source}</span>
           <span>· {item.savedAt}</span>
         </p>
+          <Dropdown
+            label="Item options"
+            size={20}
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-200 hover:border-indigo-500 aria-expanded:border-indigo-500"
+          >
+            {(anchor, close) => {
+              const pick = (run: () => unknown) => () => {
+                close()
+                void run()
+              }
+              return (
+                <Panel anchor={anchor} label={`Options for ${item.title}`}>
+                  <Entry icon={Pencil} onClick={pick(() => setEditing(true))}>
+                    Edit
+                  </Entry>
+                  {canHide && (
+                    <Entry icon={item.hiddenAt ? Eye : EyeOff} onClick={pick(toggleHidden)}>
+                      {item.hiddenAt ? 'Unhide' : 'Hide'}
+                    </Entry>
+                  )}
+                  <Divider />
+                  <Entry icon={Trash2} danger onClick={pick(remove)}>
+                    Delete
+                  </Entry>
+                </Panel>
+              )
+            }}
+          </Dropdown>
+        </div>
         <h1 className="mt-4 break-words text-3xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-slate-50 sm:text-4xl">
           {item.title}
         </h1>
         {item.url && <p className="mt-2 truncate text-sm font-medium text-slate-500 dark:text-slate-400">{item.url}</p>}
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          {href && (
-            <>
-              <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">
-                <ExternalLink size={15} /> Open link
-              </a>
-              <button type="button" onClick={() => void copy()} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
-                {copied === item.id ? <Check size={15} /> : <Copy size={15} />} {copied === item.id ? 'Copied' : 'Copy link'}
-              </button>
-            </>
-          )}
-          <button type="button" onClick={() => setEditing(true)} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
-            <Pencil size={15} /> Edit
-          </button>
-          {canHide && (
-            <button type="button" onClick={() => void toggleHidden()} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
-              {item.hiddenAt ? <Eye size={15} /> : <EyeOff size={15} />} {item.hiddenAt ? 'Unhide' : 'Hide'}
+        {href && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">
+              <ExternalLink size={15} /> Open link
+            </a>
+            <button type="button" onClick={() => void copy()} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
+              {copied === item.id ? <Check size={15} /> : <Copy size={15} />} {copied === item.id ? 'Copied' : 'Copy link'}
             </button>
-          )}
-          <button type="button" onClick={() => void remove()} className={`${action} text-red-500 hover:border-red-500`}>
-            <Trash2 size={15} /> Delete
-          </button>
-        </div>
+          </div>
+        )}
         {failed && <p role="alert" className="mt-3 text-sm text-red-500">{failed}</p>}
       </header>
 
@@ -221,7 +242,7 @@ export default function Item() {
             <div
               className={`rounded-3xl border p-6 ${
                 item.category === 'note'
-                  ? 'min-h-[29rem] border-amber-200 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-400/10'
+                  ? 'lg:min-h-[29rem] border-amber-200 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-400/10'
                   : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
               }`}
             >
