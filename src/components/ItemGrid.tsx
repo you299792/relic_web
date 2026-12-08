@@ -1,18 +1,44 @@
-import { FileText, Link as LinkIcon, Paperclip } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Waypoints } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSignedUrl } from '../data/files'
+import { useLibrary } from '../data/library'
 import type { RelicItem } from '../types/models'
 import { formatBytes, getAttachments } from '../utils/attachments'
+import { activeCollections, isDeleted } from '../utils/trash'
+import { toWebUrl } from '../utils/url'
 import Empty from './Empty'
 
-const ICONS = { link: LinkIcon, note: FileText, file: Paperclip }
-const ICON_COLORS = { link: 'text-indigo-500', note: 'text-amber-500', file: 'text-emerald-500' }
+/** What sets the three kinds of card apart. */
+const TYPES = {
+  link: {
+    icon: LinkIcon,
+    label: 'Link',
+    badge: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
+    card: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 hover:shadow-indigo-500/20',
+  },
+  note: {
+    icon: FileText,
+    label: 'Note',
+    badge: 'bg-amber-500/20 text-amber-700 dark:text-amber-300',
+    card: 'border-amber-200 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-400/10 hover:border-amber-400 hover:shadow-amber-500/25',
+  },
+  file: {
+    icon: Paperclip,
+    label: 'File',
+    badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    card: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-400 hover:shadow-emerald-500/20',
+  },
+}
 
 /** "report.pdf" gives "PDF". */
 const extension = (name?: string | null) => /\.([a-z0-9]{1,5})$/i.exec(name ?? '')?.[1].toUpperCase() ?? 'FILE'
 
 /** Up to four of an item's pictures; the last says how many more there are. */
 const COLLAGE = 4
+
+/** How many tags a card names before counting the rest. */
+const TAGS = 3
 
 function CollageTile({ path, className, more }: { path: string; className: string; more: number }) {
   const url = useSignedUrl(path)
@@ -41,11 +67,64 @@ function Collage({ paths }: { paths: string[] }) {
   )
 }
 
+/** For a link with no preview picture: the site's initial. Nothing is fetched from anywhere. */
+function Cover({ site }: { site: string }) {
+  const initial = /[\p{L}\p{N}]/u.exec(site.replace(/^(https?:\/\/)?(www\.)?/i, ''))?.[0]
+  return (
+    <div aria-hidden="true" className="relative flex h-28 items-center justify-center overflow-hidden bg-linear-to-br from-indigo-500 to-violet-600">
+      <span className="absolute -top-10 -left-8 h-28 w-28 rounded-full border-[18px] border-white/10" />
+      <span className="absolute -right-6 -bottom-12 h-32 w-32 rounded-full border-[18px] border-white/10" />
+      <span className="relative flex h-14 w-14 -rotate-6 items-center justify-center rounded-2xl bg-white text-2xl font-extrabold text-indigo-600 uppercase shadow-xl shadow-indigo-950/30">
+        {initial ?? <LinkIcon size={22} />}
+      </span>
+    </div>
+  )
+}
+
+const action =
+  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 dark:bg-slate-800/95 text-slate-600 dark:text-slate-200 shadow-md shadow-slate-950/20 hover:bg-indigo-600 hover:text-white'
+
+/** Open or copy without going into the item. Shown on hover, and always on touch screens. */
+function QuickActions({ href, text, label }: { href: string | null; text: string | null; label: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text!)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch (err) {
+      console.warn('Could not copy:', err)
+    }
+  }
+  if (!href && !text) return null
+  return (
+    <div
+      className={`absolute top-2 right-2 z-10 flex gap-1.5 transition group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 ${copied ? '' : 'opacity-0'}`}
+    >
+      {href && (
+        <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Open link" title="Open link" className={action}>
+          <ExternalLink size={15} />
+        </a>
+      )}
+      {text && (
+        <button type="button" onClick={() => void copy()} aria-label={copied ? 'Copied' : label} title={copied ? 'Copied' : label} className={action}>
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function ItemCard({ item }: { item: RelicItem }) {
-  const Icon = ICONS[item.category] ?? FileText
+  const { items, collections, links } = useLibrary()
+  const type = TYPES[item.category] ?? TYPES.note
+  const Icon = type.icon
   // A link's preview is on the web; a picked thumbnail or a picture file is in the account
   const stored = useSignedUrl(item.image ? null : (item.thumbnailPath ?? (item.type === 'image' ? item.filePath : null)))
-  const picture = item.image || stored
+  // A picture that won't load is treated as none
+  const [broken, setBroken] = useState<string | null>(null)
+  const source = item.image || stored
+  const picture = source && source !== broken ? source : null
   const files = item.category === 'file' ? getAttachments(item) : []
   const note = item.category === 'note'
   // A cover chosen for the item wins over a collage of its files
@@ -54,53 +133,91 @@ export function ItemCard({ item }: { item: RelicItem }) {
       ? []
       : files.filter((f) => f.mimeType?.startsWith('image/') && f.path).map((f) => f.path!)
 
+  const href = item.category === 'link' && item.url ? toWebUrl(item.url) : null
+  const folder = activeCollections(collections).find((c) => c.id === item.collectionId)
+  // Counted once however many times two items were joined, and not for deleted ones
+  const live = new Set(items.filter((i) => !isDeleted(i)).map((i) => i.id))
+  const related = new Set(
+    links
+      .flatMap((l) => (l.fromId === item.id ? [l.toId] : l.toId === item.id ? [l.fromId] : []))
+      .filter((id) => id !== item.id && live.has(id)),
+  ).size
+
   return (
     <li
-      className={`mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:border-indigo-500 hover:shadow-lg ${
-        note
-          ? 'border-amber-200 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-400/10'
-          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
-      }`}
+      className={`group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 ${type.card}`}
     >
-      <Link to={`/items/${item.id}`} className="block">
-        {photos.length > 1 ? (
-          <Collage paths={photos} />
-        ) : picture ? (
-          <img src={picture} alt="" referrerPolicy="no-referrer" className="max-h-72 min-h-28 w-full object-cover" />
-        ) : (
-          files.length > 0 && (
-            <div className="flex h-28 items-center justify-center bg-emerald-50 dark:bg-emerald-950/60">
-              <span className="rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-extrabold text-emerald-950">
-                {extension(files[0].name)}
-              </span>
-            </div>
-          )
-        )}
-        <div className="p-4">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <Icon size={13} className={ICON_COLORS[item.category]} />
-            <span className="truncate">{item.source ?? item.category}</span>
-            <span className="ml-auto shrink-0">{item.savedAt}</span>
+      {photos.length > 1 ? (
+        <Collage paths={photos} />
+      ) : picture ? (
+        <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(picture)} className="max-h-72 min-h-28 w-full object-cover" />
+      ) : item.category === 'link' ? (
+        <Cover site={item.source ?? item.url ?? ''} />
+      ) : (
+        files.length > 0 && (
+          <div className="flex h-28 items-center justify-center bg-emerald-50 dark:bg-emerald-950/60">
+            <span className="rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-extrabold text-emerald-950">{extension(files[0].name)}</span>
+          </div>
+        )
+      )}
+      <div className="p-4">
+        {/* Leaves room for the buttons on a card with no picture */}
+        <p className={`flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 ${note && !picture && item.note ? 'pr-10' : ''}`}>
+          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${type.badge}`}>
+            <Icon size={11} /> {type.label}
+          </span>
+          {item.category === 'link' && <span className="truncate">{item.source}</span>}
+          <span className="ml-auto shrink-0">{item.savedAt}</span>
+        </p>
+        <h2 className="mt-2.5 break-words font-bold leading-snug text-slate-900 dark:text-slate-100">
+          {/* Stretched over the whole card; the other controls sit above it */}
+          <Link to={`/items/${item.id}`} className="outline-none after:absolute after:inset-0">
+            {item.title}
+          </Link>
+        </h2>
+        {item.note && (
+          <p className={`mt-1.5 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400 ${note ? 'line-clamp-6' : 'line-clamp-3'}`}>
+            {item.note}
           </p>
-          <h2 className="mt-2 break-words font-bold leading-snug text-slate-900 dark:text-slate-100">{item.title}</h2>
-          {item.note && (
-            <p className={`mt-1.5 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400 ${note ? 'line-clamp-6' : 'line-clamp-3'}`}>
-              {item.note}
-            </p>
-          )}
-          {files.length > 0 && (
-            <p className="mt-1.5 break-words text-xs text-slate-500 dark:text-slate-400">
-              {files[0].name}
-              {files.length > 1 ? ` and ${files.length - 1} more` : files[0].size ? `, ${formatBytes(files[0].size)}` : ''}
-            </p>
-          )}
-          {item.tags.length > 0 && (
-            <p className="mt-3 break-words text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-              {item.tags.map((tag) => `#${tag}`).join('  ')}
-            </p>
-          )}
-        </div>
-      </Link>
+        )}
+        {files.length > 0 && (
+          <p className="mt-1.5 break-words text-xs text-slate-500 dark:text-slate-400">
+            {files[0].name}
+            {files.length > 1 ? ` and ${files.length - 1} more` : files[0].size ? `, ${formatBytes(files[0].size)}` : ''}
+          </p>
+        )}
+        {item.tags.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {item.tags.slice(0, TAGS).map((tag) => (
+              <li key={tag} className="min-w-0">
+                <Link
+                  to={`/tags?tag=${encodeURIComponent(tag)}`}
+                  className="relative z-10 block truncate rounded-full bg-indigo-500/10 px-2 py-0.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white"
+                >
+                  #{tag}
+                </Link>
+              </li>
+            ))}
+            {item.tags.length > TAGS && <li className="py-0.5 text-xs font-semibold text-slate-400">+{item.tags.length - TAGS}</li>}
+          </ul>
+        )}
+        {(folder || related > 0) && (
+          <div className="mt-3 flex items-center gap-3 border-t border-slate-900/5 dark:border-white/10 pt-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {folder && (
+              <Link to={`/collections/${folder.id}`} className="relative z-10 flex min-w-0 items-center gap-1.5 hover:text-indigo-500">
+                <Folder size={13} className="shrink-0" color={folder.color} fill={folder.color} />
+                <span className="truncate">{folder.name}</span>
+              </Link>
+            )}
+            {related > 0 && (
+              <span className="ml-auto flex shrink-0 items-center gap-1 text-pink-500" title={`Related to ${related} ${related === 1 ? 'item' : 'items'}`}>
+                <Waypoints size={13} /> {related}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <QuickActions href={href} text={href ?? (note ? item.note || null : null)} label={note ? 'Copy note' : 'Copy link'} />
     </li>
   )
 }
@@ -109,7 +226,7 @@ export default function ItemGrid({ items, empty }: { items: RelicItem[]; empty: 
   if (items.length === 0) return empty ? <Empty>{empty}</Empty> : null
   // Columns, so cards of different heights sit closely together
   return (
-    <ul className="columns-[15rem] gap-4">
+    <ul className="columns-[15rem] gap-4 pt-0.5">
       {items.map((item) => (
         <ItemCard key={item.id} item={item} />
       ))}
