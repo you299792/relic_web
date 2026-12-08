@@ -290,6 +290,7 @@ export default function Landing() {
           ))}
           <Link to="/login" className="hover:text-indigo-600">Sign in</Link>
           <Link to="/register" className="hover:text-indigo-600">Register</Link>
+          <Link to="/privacy" className="hover:text-indigo-600">Privacy</Link>
           <span className="text-slate-400 sm:ml-auto">© {YEAR} Relic</span>
         </div>
       </footer>

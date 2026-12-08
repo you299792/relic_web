@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  ChevronDown, CircleHelp, EyeOff, Folder, House, Info, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Tag, Trash2, Waypoints, X, type LucideIcon,
+  ChevronDown, CircleHelp, EyeOff, Folder, House, Info, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Shield, Tag, Trash2, Waypoints, X, type LucideIcon,
 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -170,6 +170,7 @@ export default function Sidebar() {
           <Item to="/trash" label="Recently Deleted" icon={Trash2} count={trashed} collapsed={collapsed} />
           <Item to="/help" label="Help & Support" icon={CircleHelp} collapsed={collapsed} />
           <Item to="/about" label="About" icon={Info} collapsed={collapsed} />
+          <Item to="/privacy" label="Privacy Policy" icon={Shield} collapsed={collapsed} />
           <div className={`mt-2 flex items-center gap-1 border-t border-slate-200 dark:border-slate-800 pt-3 ${collapsed ? 'md:flex-col' : ''}`}>
             <NavLink
               to="/account"

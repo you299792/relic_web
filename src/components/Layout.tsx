@@ -35,7 +35,7 @@ function FolderSearch({ folderId }: { folderId?: string }) {
   )
 }
 
-/** Search and "New item", on every page except Help and About. */
+/** Search and "New item", on every page except Help, About and Privacy. */
 function TopBar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -51,7 +51,7 @@ function TopBar() {
   }
 
   // Pages to read, with nothing to search or add
-  if (pathname === '/help' || pathname === '/about') return null
+  if (['/help', '/about', '/privacy'].includes(pathname)) return null
 
   return (
     <div className="mb-8 flex justify-end gap-3">

@@ -14,6 +14,7 @@ import Item from './pages/Item'
 import Landing from './pages/Landing'
 import { hasAuthResult } from './lib/auth-link'
 import NewItem from './pages/NewItem'
+import Privacy from './pages/Privacy'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Relations from './pages/Relations'
@@ -32,7 +33,7 @@ function Only({ signedIn, children }: { signedIn: boolean; children: ReactNode }
 
 /**
  * The app for someone signed in. A visitor sees the front page at "/", and signs in for the rest.
- * Someone who has just signed out goes to the sign-in page.
+ * Someone who has just signed out goes to the sign-in page. Anyone may read the privacy policy.
  */
 function AppOrLanding() {
   const { user, loading } = useAuth()
@@ -41,6 +42,7 @@ function AppOrLanding() {
   if (user && !wasSignedIn) setWasSignedIn(true)
   if (loading) return null
   if (user) return <Layout />
+  if (!wasSignedIn && pathname === '/privacy') return <Privacy />
   if (wasSignedIn || pathname !== '/') return <Navigate to="/login" replace />
   // A sign-in link that came back here instead of to the sign-in page
   if (hasAuthResult(search)) return <Navigate to={`/login${search}`} replace />
@@ -64,6 +66,7 @@ function App() {
         <Route path="/account" element={<Account />} />
         <Route path="/help" element={<Help />} />
         <Route path="/about" element={<About />} />
+        <Route path="/privacy" element={<Privacy />} />
       </Route>
       <Route path="/login" element={<Only signedIn={false}><Login /></Only>} />
       <Route path="/register" element={<Only signedIn={false}><Register /></Only>} />

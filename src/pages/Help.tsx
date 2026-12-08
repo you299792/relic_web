@@ -4,10 +4,8 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { MAX_ATTACHMENTS, MAX_FILE_BYTES, formatBytes } from '../utils/attachments'
+import { SUPPORT_EMAIL } from '../utils/support'
 import { RETENTION_DAYS } from '../utils/trash'
-
-/** The same address the phone app gives. */
-const SUPPORT_EMAIL = 'relicapplication3@gmail.com'
 
 const panel = 'rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
 const lift = 'transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-lg hover:shadow-indigo-500/10'

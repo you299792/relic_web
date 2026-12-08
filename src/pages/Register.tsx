@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { AuthField, AuthShell, GoogleButton, Notice, PrimaryButton } from '../components/auth'
 import { supabase } from '../lib/supabase'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../utils/auth'
@@ -52,6 +53,10 @@ export default function Register() {
         <AuthField label="Choose a password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
         <AuthField label="Confirm your password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
         <PrimaryButton label="Create account" busy={busy} />
+        <p className="mt-3 text-center text-xs text-slate-400">
+          Read how we handle your data in our{' '}
+          <Link to="/privacy" className="font-bold text-indigo-500 hover:underline">Privacy Policy</Link>.
+        </p>
       </form>
     </AuthShell>
   )
