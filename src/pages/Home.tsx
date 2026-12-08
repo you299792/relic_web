@@ -1,14 +1,15 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowUpDown, FileText, Folder, Inbox, LayoutGrid, Link as LinkIcon, List, Paperclip, Plus, Waypoints, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { FileText, Folder, Inbox, Link as LinkIcon, Paperclip, Plus, Waypoints, type LucideIcon } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Empty from '../components/Empty'
-import ItemGrid, { type Layout } from '../components/ItemGrid'
+import ItemGrid from '../components/ItemGrid'
+import SortAndView, { useSortAndView } from '../components/SortAndView'
 import { useLibrary } from '../data/library'
 import type { ItemCategory, RelicItem } from '../types/models'
 import { getAttachments } from '../utils/attachments'
 import { buildGraph } from '../utils/graph'
 import { popularTags } from '../utils/search'
-import { SORT_OPTIONS, sortItems, type SortKey } from '../utils/sort'
+import { sortItems } from '../utils/sort'
 import { activeCollections, isDeleted } from '../utils/trash'
 
 const holds = (item: RelicItem, kind: string) => getAttachments(item).some((f) => f.mimeType?.startsWith(kind))
@@ -23,9 +24,6 @@ const FILTERS: { key: string | null; label: string; keep: (item: RelicItem) => b
   { key: 'image', label: 'Images', keep: (i) => !isVideo(i) && (i.type === 'image' || !!i.image || (i.category === 'file' && holds(i, 'image/'))) },
   { key: 'video', label: 'Videos', keep: isVideo },
 ]
-
-const SORT = 'relic:sort'
-const VIEW = 'relic:view'
 
 const panel = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
 
@@ -57,17 +55,7 @@ export default function Home() {
   const [params] = useSearchParams()
   const active = FILTERS.find((f) => f.key && f.key === params.get('type')) ?? FILTERS[0]
   const filter = active.key
-  // Both are remembered in this browser
-  const [sort, setSort] = useState<SortKey>(() => SORT_OPTIONS.find((o) => o.key === localStorage.getItem(SORT))?.key ?? 'newest')
-  const [view, setView] = useState<Layout>(() => (localStorage.getItem(VIEW) === 'list' ? 'list' : 'grid'))
-  const sortBy = (key: SortKey) => {
-    localStorage.setItem(SORT, key)
-    setSort(key)
-  }
-  const show = (layout: Layout) => {
-    localStorage.setItem(VIEW, layout)
-    setView(layout)
-  }
+  const controls = useSortAndView()
 
   const live = items.filter((item) => !isDeleted(item))
   const count = (category: ItemCategory) => live.filter((item) => item.category === category).length
@@ -130,44 +118,9 @@ export default function Home() {
                     {label}
                   </Link>
                 ))}
-                <div className="ml-auto flex items-center gap-2">
-                  <label
-                    className={`flex items-center gap-2 rounded-full border pl-3.5 text-sm font-semibold focus-within:ring-4 focus-within:ring-indigo-500/20 ${
-                      sort === 'newest' ? 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300' : 'border-indigo-500 text-indigo-600 dark:text-indigo-300'
-                    }`}
-                  >
-                    <ArrowUpDown size={15} className="shrink-0" />
-                    <select
-                      aria-label="Sort by"
-                      value={sort}
-                      onChange={(e) => sortBy(e.target.value as SortKey)}
-                      className="cursor-pointer rounded-full bg-transparent py-1.5 pr-2 outline-none"
-                    >
-                      {SORT_OPTIONS.map((option) => (
-                        <option key={option.key} value={option.key} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="flex rounded-full border border-slate-200 dark:border-slate-800 p-0.5">
-                    {([['grid', LayoutGrid, 'Grid view'], ['list', List, 'List view']] as const).map(([key, Icon, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-label={label}
-                        title={label}
-                        aria-pressed={view === key}
-                        onClick={() => show(key)}
-                        className={`cursor-pointer rounded-full p-1.5 ${view === key ? 'bg-indigo-600 text-white' : 'text-slate-500'}`}
-                      >
-                        <Icon size={16} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <SortAndView {...controls} />
               </div>
-              <ItemGrid items={sortItems(live.filter(active.keep), sort)} layout={view} empty="Nothing of this kind yet." />
+              <ItemGrid items={sortItems(live.filter(active.keep), controls.sort)} layout={controls.view} empty="Nothing of this kind yet." />
             </div>
 
             {hasSide && (

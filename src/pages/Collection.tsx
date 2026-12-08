@@ -3,11 +3,13 @@ import { ChevronRight, Folder as FolderIcon, Pencil, Trash2 } from 'lucide-react
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Folders from '../components/Folders'
 import ItemGrid from '../components/ItemGrid'
+import SortAndView, { useSortAndView } from '../components/SortAndView'
 import { useDialog } from '../components/Dialog'
 import { trashFolder, updateFolder } from '../data/api'
 import { useLibrary } from '../data/library'
 import { activeCollections, folderTreeIds, isDeleted } from '../utils/trash'
 import { folderPath } from '../utils/folders'
+import { sortItems } from '../utils/sort'
 
 export default function Collection() {
   const { id = '' } = useParams()
@@ -15,6 +17,7 @@ export default function Collection() {
   const navigate = useNavigate()
   const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
+  const controls = useSortAndView()
 
   const active = activeCollections(collections)
   const folder = active.find((f) => f.id === id)
@@ -115,7 +118,17 @@ export default function Collection() {
       {failed && <p role="alert" className="mb-4 text-sm text-red-500">{failed}</p>}
 
       <Folders key={id} parentId={id} />
-      <ItemGrid items={inside} empty="No items in this folder yet. “New item” above saves straight into it." />
+      {inside.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">Items</h2>
+          <SortAndView {...controls} />
+        </div>
+      )}
+      <ItemGrid
+        items={sortItems(inside, controls.sort)}
+        layout={controls.view}
+        empty="No items in this folder yet. “New item” above saves straight into it."
+      />
     </>
   )
 }
