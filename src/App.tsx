@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import { useAuth } from './context/AuthContext'
@@ -28,13 +28,18 @@ function Only({ signedIn, children }: { signedIn: boolean; children: ReactNode }
   return children
 }
 
-/** The app for someone signed in. Anyone else sees the front page at "/", and signs in for the rest. */
+/**
+ * The app for someone signed in. A visitor sees the front page at "/", and signs in for the rest.
+ * Someone who has just signed out goes to the sign-in page.
+ */
 function AppOrLanding() {
   const { user, loading } = useAuth()
   const { pathname, search } = useLocation()
+  const [wasSignedIn, setWasSignedIn] = useState(false)
+  if (user && !wasSignedIn) setWasSignedIn(true)
   if (loading) return null
   if (user) return <Layout />
-  if (pathname !== '/') return <Navigate to="/login" replace />
+  if (wasSignedIn || pathname !== '/') return <Navigate to="/login" replace />
   // A sign-in link that came back here instead of to the sign-in page
   if (hasAuthResult(search)) return <Navigate to={`/login${search}`} replace />
   return <Landing />
