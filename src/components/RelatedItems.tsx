@@ -53,15 +53,6 @@ export default function RelatedItems({ item }: { item: RelicItem }) {
           <Waypoints size={17} className="text-pink-500" /> Related items
           <span className="text-sm font-semibold text-slate-400">{related.length}</span>
         </h2>
-        {!adding && (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:border-indigo-500"
-          >
-            <Plus size={15} /> Add related item
-          </button>
-        )}
       </div>
 
       {failed && <p role="alert" className="mt-3 text-sm text-red-500">That didn’t work. Try again.</p>}
@@ -104,7 +95,7 @@ export default function RelatedItems({ item }: { item: RelicItem }) {
       )}
 
       {related.length > 0 ? (
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-4 space-y-2">
           {related.map((other) => (
             <li key={other.id} className="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 p-2 pr-3 hover:border-indigo-500">
               <Link to={`/items/${other.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -125,6 +116,15 @@ export default function RelatedItems({ item }: { item: RelicItem }) {
         </ul>
       ) : (
         !adding && <p className="mt-3 text-sm text-slate-400">Nothing related yet. Linked items show up on the Relations map.</p>
+      )}
+      {!adding && (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="mt-4 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:border-indigo-500"
+        >
+          <Plus size={15} /> Add related item
+        </button>
       )}
     </section>
   )

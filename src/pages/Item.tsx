@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Pencil, Trash2, EyeOff } from 'lucide-react'
+import { ArrowLeft, Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Pencil, Trash2, Eye, EyeOff, StickyNote } from 'lucide-react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import FileList from '../components/FileList'
 import { CATEGORY_COLORS } from '../components/Graph'
@@ -65,19 +65,30 @@ function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
 
 export default function Item() {
   const { id } = useParams()
-  const { items, collections, loading, error, reload } = useLibrary()
+  const { items, collections, canHide, loading, error, reload } = useLibrary()
   const navigate = useNavigate()
   // The menu on a card can ask for the editor straight away
-  const [editing, setEditing] = useState(!!useLocation().state?.edit)
+  const location = useLocation()
+  const [editing, setEditing] = useState(!!location.state?.edit)
   const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const item = items.find((i) => i.id === id && !isDeleted(i))
   const thumbnail = useSignedUrl(item?.thumbnailPath)
 
+  // Returns to wherever this item was opened from; a page opened directly has only Home to go to
+  const cameFromSomewhere = location.key !== 'default'
   const back = (
-    <Link to="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-indigo-500">
-      <ArrowLeft size={16} /> Home
+    <Link
+      to="/"
+      onClick={(e) => {
+        if (!cameFromSomewhere) return
+        e.preventDefault()
+        navigate(-1)
+      }}
+      className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-indigo-500"
+    >
+      <ArrowLeft size={16} /> {cameFromSomewhere ? 'Back' : 'Home'}
     </Link>
   )
 
@@ -110,14 +121,14 @@ export default function Item() {
     }
   }
 
-  const unhide = async () => {
+  const toggleHidden = async () => {
     setFailed(null)
     try {
-      await setHidden(item.id, false)
+      await setHidden(item.id, !item.hiddenAt)
       await reload()
     } catch (err) {
-      console.error('Failed to unhide the item:', err)
-      setFailed('Couldn’t unhide. Try again.')
+      console.error('Failed to hide or unhide the item:', err)
+      setFailed(item.hiddenAt ? 'Couldn’t unhide. Try again.' : 'Couldn’t hide. Try again.')
     }
   }
 
@@ -147,9 +158,6 @@ export default function Item() {
       {item.hiddenAt && (
         <p className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-200/70 dark:bg-slate-800 px-4 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300">
           <EyeOff size={16} /> Hidden from Home and folders.
-          <button type="button" onClick={() => void unhide()} className="ml-auto cursor-pointer font-bold text-indigo-600 dark:text-indigo-400">
-            Unhide
-          </button>
         </p>
       )}
       <header className={`${panel} mb-4 sm:p-7`} style={{ backgroundImage: `linear-gradient(135deg, ${color}33, ${color}08 70%)` }}>
@@ -179,6 +187,11 @@ export default function Item() {
           <button type="button" onClick={() => setEditing(true)} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
             <Pencil size={15} /> Edit
           </button>
+          {canHide && (
+            <button type="button" onClick={() => void toggleHidden()} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
+              {item.hiddenAt ? <Eye size={15} /> : <EyeOff size={15} />} {item.hiddenAt ? 'Unhide' : 'Hide'}
+            </button>
+          )}
           <button type="button" onClick={() => void remove()} className={`${action} text-red-500 hover:border-red-500`}>
             <Trash2 size={15} /> Delete
           </button>
@@ -186,14 +199,29 @@ export default function Item() {
         {failed && <p role="alert" className="mt-3 text-sm text-red-500">{failed}</p>}
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-4">
           {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="max-h-96 w-full rounded-3xl object-cover" />}
+          {/* A link without a picture gets a cover of its own, which opens it */}
+          {!picture && href && (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="group flex h-60 flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 p-6 text-center hover:border-indigo-500"
+              style={{ backgroundImage: `linear-gradient(135deg, ${color}2e, ${color}0a)` }}
+            >
+              <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white dark:bg-slate-900 text-3xl font-extrabold uppercase shadow-lg transition group-hover:scale-105" style={{ color }}>
+                {new URL(href).hostname.replace(/^www\./, '').charAt(0)}
+              </span>
+              <span className="max-w-full truncate text-sm font-bold text-slate-600 dark:text-slate-300">{new URL(href).hostname.replace(/^www\./, '')}</span>
+            </a>
+          )}
           {item.note && (
             <div
               className={`rounded-3xl border p-6 ${
                 item.category === 'note'
-                  ? 'border-amber-200 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-400/10'
+                  ? 'min-h-[29rem] border-amber-200 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-400/10'
                   : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
               }`}
             >
@@ -202,7 +230,19 @@ export default function Item() {
             </div>
           )}
           {files.length > 0 && <FileList files={files} />}
-          <RelatedItems key={item.id} item={item} />
+          {!item.note && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="flex w-full cursor-pointer flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center hover:border-indigo-500"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
+                <StickyNote size={20} />
+              </span>
+              <span className="text-sm font-bold text-slate-700 dark:text-slate-200">Add a note</span>
+              <span className="text-xs text-slate-400">Why you saved it, or what to remember</span>
+            </button>
+          )}
         </div>
 
         <aside className="space-y-4">
@@ -255,6 +295,7 @@ export default function Item() {
               <p className="text-sm text-slate-400">No tags. Use Edit to add some.</p>
             )}
           </section>
+          <RelatedItems key={item.id} item={item} />
         </aside>
       </div>
     </article>
