@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { ChevronRight, Folder as FolderIcon, ListPlus, Pencil, Trash2 } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AddToFolder from '../components/AddToFolder'
 import Empty from '../components/Empty'
+import FolderResults from '../components/FolderResults'
 import Folders from '../components/Folders'
 import ItemGrid from '../components/ItemGrid'
 import SortAndView, { useSortAndView } from '../components/SortAndView'
@@ -20,6 +21,7 @@ export default function Collection() {
   const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
   const controls = useSortAndView()
+  const query = useSearchParams()[0].get('q')?.trim() ?? ''
   // Which folder the picker is open for, so it doesn’t follow along to another one
   const [addingTo, setAddingTo] = useState<string | null>(null)
 
@@ -131,18 +133,24 @@ export default function Collection() {
 
       {failed && <p role="alert" className="mb-4 text-sm text-red-500">{failed}</p>}
 
-      <Folders key={id} parentId={id} />
-      {inside.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="mr-1 text-sm font-bold text-slate-900 dark:text-slate-50">Items</h2>
-          {addExisting}
-          <SortAndView {...controls} />
-        </div>
-      )}
-      {inside.length === 0 ? (
-        <Empty action={addExisting}>No items in this folder yet. “New item” above saves straight into it, or add some you already have.</Empty>
+      {query ? (
+        <FolderResults query={query} within={id} layout={controls.view} />
       ) : (
-        <ItemGrid items={sortItems(inside, controls.sort)} layout={controls.view} empty="" />
+        <>
+          <Folders key={id} parentId={id} />
+          {inside.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <h2 className="mr-1 text-sm font-bold text-slate-900 dark:text-slate-50">Items</h2>
+              {addExisting}
+              <SortAndView {...controls} />
+            </div>
+          )}
+          {inside.length === 0 ? (
+            <Empty action={addExisting}>No items in this folder yet. “New item” above saves straight into it, or add some you already have.</Empty>
+          ) : (
+            <ItemGrid items={sortItems(inside, controls.sort)} layout={controls.view} empty="" />
+          )}
+        </>
       )}
       {addingTo === id && <AddToFolder folder={folder} onClose={() => setAddingTo(null)} />}
     </>

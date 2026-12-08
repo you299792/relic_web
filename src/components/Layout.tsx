@@ -1,8 +1,39 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LibraryProvider } from '../data/library'
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { LibraryProvider, useLibrary } from '../data/library'
 import Sidebar from './Sidebar'
+
+const box =
+  'flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 focus-within:border-indigo-600'
+const field = 'min-w-0 flex-1 bg-transparent py-3 text-sm font-medium text-slate-800 dark:text-slate-100 outline-none'
+
+/** On the folder pages the box looks only through folders, and narrows the page as you type. */
+function FolderSearch({ folderId }: { folderId?: string }) {
+  const { collections } = useLibrary()
+  const [params, setParams] = useSearchParams()
+  const searched = params.get('q') ?? ''
+  const [text, setText] = useState(searched)
+  const name = collections.find((c) => c.id === folderId)?.name
+  const label = folderId ? `Search in ${name ?? 'this folder'}` : 'Search folders and their items'
+
+  // Following a link to the same page without the search empties the box too
+  useEffect(() => {
+    if (!searched) setText('')
+  }, [searched])
+
+  const change = (value: string) => {
+    setText(value)
+    setParams(value.trim() ? { q: value } : {}, { replace: true })
+  }
+
+  return (
+    <form onSubmit={(e) => e.preventDefault()} role="search" className={box}>
+      <Search size={17} className="shrink-0 text-slate-400" />
+      <input type="search" aria-label={label} placeholder={`${label}...`} value={text} onChange={(e) => change(e.target.value)} className={field} />
+    </form>
+  )
+}
 
 /** Search and "New item", on every page. */
 function TopBar() {
@@ -11,6 +42,7 @@ function TopBar() {
   const [query, setQuery] = useState('')
   // Inside a folder, a new item starts in that folder
   const folder = /^\/collections\/([^/]+)/.exec(pathname)?.[1]
+  const folderPage = !!folder || pathname === '/collections'
 
   const search = (e: FormEvent) => {
     e.preventDefault()
@@ -20,19 +52,24 @@ function TopBar() {
 
   return (
     <div className="mb-8 flex justify-end gap-3">
-      {/* The Search page has its own box */}
-      {pathname !== '/search' && (
-        <form onSubmit={search} role="search" className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 focus-within:border-indigo-600">
-          <Search size={17} className="shrink-0 text-slate-400" />
-          <input
-            type="search"
-            aria-label="Search your items"
-            placeholder="Search items, tags, notes..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent py-3 text-sm font-medium text-slate-800 dark:text-slate-100 outline-none"
-          />
-        </form>
+      {folderPage ? (
+        // Starts afresh in each folder
+        <FolderSearch key={pathname} folderId={folder} />
+      ) : (
+        // The Search page has its own box
+        pathname !== '/search' && (
+          <form onSubmit={search} role="search" className={box}>
+            <Search size={17} className="shrink-0 text-slate-400" />
+            <input
+              type="search"
+              aria-label="Search your items"
+              placeholder="Search items, tags, notes..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={field}
+            />
+          </form>
+        )
       )}
       {pathname !== '/items/new' && (
         <Link

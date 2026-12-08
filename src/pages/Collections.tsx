@@ -1,10 +1,15 @@
+import { useSearchParams } from 'react-router-dom'
+import FolderResults from '../components/FolderResults'
 import Folders from '../components/Folders'
 import Page from '../components/Page'
 import { useLibrary } from '../data/library'
+import { useSortAndView } from '../components/SortAndView'
 import { activeCollections, isDeleted } from '../utils/trash'
 
 export default function Collections() {
   const { collections, items, loading, error } = useLibrary()
+  const query = useSearchParams()[0].get('q')?.trim() ?? ''
+  const { view } = useSortAndView()
 
   const folders = activeCollections(collections)
   const ids = new Set(folders.map((f) => f.id))
@@ -17,7 +22,7 @@ export default function Collections() {
   return (
     <Page title="Collections" subtitle={subtitle}>
       {error && <p role="alert" className="mb-4 text-sm text-red-500">{error}</p>}
-      {loading ? <p className="text-sm text-slate-400">Loading…</p> : <Folders parentId={null} />}
+      {loading ? <p className="text-sm text-slate-400">Loading…</p> : query ? <FolderResults query={query} layout={view} /> : <Folders parentId={null} />}
     </Page>
   )
 }
