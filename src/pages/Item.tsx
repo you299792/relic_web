@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Pencil, Trash2 } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import FileList from '../components/FileList'
 import { CATEGORY_COLORS } from '../components/Graph'
 import ItemForm, { parseTags, type ItemValues } from '../components/ItemForm'
@@ -67,7 +67,8 @@ export default function Item() {
   const { id } = useParams()
   const { items, collections, loading, error, reload } = useLibrary()
   const navigate = useNavigate()
-  const [editing, setEditing] = useState(false)
+  // The menu on a card can ask for the editor straight away
+  const [editing, setEditing] = useState(!!useLocation().state?.edit)
   const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)

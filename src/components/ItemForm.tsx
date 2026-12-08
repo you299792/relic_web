@@ -84,7 +84,7 @@ function Preview({ values }: { values: ItemValues }) {
     <div inert aria-hidden="true">
       <p className="mb-2 text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">Preview</p>
       <ul className="[&>li]:mb-0">
-        <ItemCard item={item} />
+        <ItemCard item={item} controls={false} />
       </ul>
     </div>
   )

@@ -8,6 +8,7 @@ import { formatBytes, getAttachments } from '../utils/attachments'
 import { activeCollections, isDeleted } from '../utils/trash'
 import { toWebUrl } from '../utils/url'
 import Empty from './Empty'
+import ItemMenu from './ItemMenu'
 
 /** What sets the three kinds of card apart. */
 const TYPES = {
@@ -84,8 +85,8 @@ function Cover({ site }: { site: string }) {
 const action =
   'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 dark:bg-slate-800/95 text-slate-600 dark:text-slate-200 shadow-md shadow-slate-950/20 hover:bg-indigo-600 hover:text-white'
 
-/** Open or copy without going into the item. Shown on hover, and always on touch screens. */
-function QuickActions({ href, text, label }: { href: string | null; text: string | null; label: string }) {
+/** Open, copy and more without going into the item. Shown on hover, and always on touch screens. */
+function QuickActions({ item, href, text, label }: { item: RelicItem; href: string | null; text: string | null; label: string }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -96,7 +97,6 @@ function QuickActions({ href, text, label }: { href: string | null; text: string
       console.warn('Could not copy:', err)
     }
   }
-  if (!href && !text) return null
   return (
     <div
       className={`absolute top-2 right-2 z-10 flex gap-1.5 transition group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 ${copied ? '' : 'opacity-0'}`}
@@ -111,11 +111,17 @@ function QuickActions({ href, text, label }: { href: string | null; text: string
           {copied ? <Check size={15} /> : <Copy size={15} />}
         </button>
       )}
+      <ItemMenu item={item} className={action} />
     </div>
   )
 }
 
-export function ItemCard({ item }: { item: RelicItem }) {
+export type Layout = 'grid' | 'list'
+
+/** In a list the picture stands beside the words, and takes their height. */
+const SIDE = 'shrink-0 sm:relative sm:w-48 sm:min-h-36 sm:*:absolute sm:*:inset-0 sm:*:h-full sm:*:max-h-none sm:*:w-full'
+
+export function ItemCard({ item, layout = 'grid', controls = true }: { item: RelicItem; layout?: Layout; controls?: boolean }) {
   const { items, collections, links } = useLibrary()
   const type = TYPES[item.category] ?? TYPES.note
   const Icon = type.icon
@@ -143,31 +149,35 @@ export function ItemCard({ item }: { item: RelicItem }) {
       .filter((id) => id !== item.id && live.has(id)),
   ).size
 
+  const list = layout === 'list'
+  const media =
+    photos.length > 1 ? (
+      <Collage paths={photos} />
+    ) : picture ? (
+      <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(picture)} className="max-h-72 min-h-28 w-full object-cover" />
+    ) : item.category === 'link' ? (
+      <Cover site={item.source ?? item.url ?? ''} />
+    ) : files.length > 0 ? (
+      <div className="flex h-28 items-center justify-center bg-emerald-50 dark:bg-emerald-950/60">
+        <span className="rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-extrabold text-emerald-950">{extension(files[0].name)}</span>
+      </div>
+    ) : null
+  const copyable = href ?? (note ? item.note || null : null)
+  // With no picture, the buttons would sit over the date
+  const room = list || media || !controls ? '' : copyable ? 'pr-[4.5rem]' : 'pr-10'
+
   return (
     <li
-      className={`group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 ${type.card}`}
+      className={`${list ? 'sm:flex' : ''} group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 ${type.card}`}
     >
-      {photos.length > 1 ? (
-        <Collage paths={photos} />
-      ) : picture ? (
-        <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(picture)} className="max-h-72 min-h-28 w-full object-cover" />
-      ) : item.category === 'link' ? (
-        <Cover site={item.source ?? item.url ?? ''} />
-      ) : (
-        files.length > 0 && (
-          <div className="flex h-28 items-center justify-center bg-emerald-50 dark:bg-emerald-950/60">
-            <span className="rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-extrabold text-emerald-950">{extension(files[0].name)}</span>
-          </div>
-        )
-      )}
-      <div className="p-4">
-        {/* Leaves room for the buttons on a card with no picture */}
-        <p className={`flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 ${note && !picture && item.note ? 'pr-10' : ''}`}>
+      {media && (list ? <div className={SIDE}>{media}</div> : media)}
+      <div className="min-w-0 flex-1 p-4">
+        <p className={`flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 ${room}`}>
           <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${type.badge}`}>
             <Icon size={11} /> {type.label}
           </span>
           {item.category === 'link' && <span className="truncate">{item.source}</span>}
-          <span className="ml-auto shrink-0">{item.savedAt}</span>
+          <span className={`shrink-0 ${list ? '' : 'ml-auto'}`}>{item.savedAt}</span>
         </p>
         <h2 className="mt-2.5 break-words font-bold leading-snug text-slate-900 dark:text-slate-100">
           {/* Stretched over the whole card; the other controls sit above it */}
@@ -217,18 +227,18 @@ export function ItemCard({ item }: { item: RelicItem }) {
           </div>
         )}
       </div>
-      <QuickActions href={href} text={href ?? (note ? item.note || null : null)} label={note ? 'Copy note' : 'Copy link'} />
+      {controls && <QuickActions item={item} href={href} text={copyable} label={note ? 'Copy note' : 'Copy link'} />}
     </li>
   )
 }
 
-export default function ItemGrid({ items, empty }: { items: RelicItem[]; empty: string }) {
+export default function ItemGrid({ items, empty, layout = 'grid' }: { items: RelicItem[]; empty: string; layout?: Layout }) {
   if (items.length === 0) return empty ? <Empty>{empty}</Empty> : null
   // Columns, so cards of different heights sit closely together
   return (
-    <ul className="columns-[15rem] gap-4 pt-0.5">
+    <ul className={layout === 'list' ? 'mx-auto max-w-4xl pt-0.5' : 'columns-[15rem] gap-4 pt-0.5'}>
       {items.map((item) => (
-        <ItemCard key={item.id} item={item} />
+        <ItemCard key={item.id} item={item} layout={layout} />
       ))}
     </ul>
   )
