@@ -99,7 +99,7 @@ function QuickActions({ item, href, text, label }: { item: RelicItem; href: stri
   }
   return (
     <div
-      className={`absolute top-2 right-2 z-10 flex gap-1.5 transition group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 ${copied ? '' : 'opacity-0'}`}
+      className={`absolute top-2 right-2 z-10 flex gap-1.5 transition group-hover:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100 ${copied ? '' : 'opacity-0'}`}
     >
       {href && (
         <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Open link" title="Open link" className={action}>
@@ -168,7 +168,7 @@ export function ItemCard({ item, layout = 'grid', controls = true }: { item: Rel
 
   return (
     <li
-      className={`${list ? 'sm:flex' : ''} group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 ${type.card}`}
+      className={`${list ? 'sm:flex' : ''} group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 has-aria-expanded:ring-4 has-aria-expanded:ring-indigo-500/40 ${type.card}`}
     >
       {media && (list ? <div className={SIDE}>{media}</div> : media)}
       <div className="min-w-0 flex-1 p-4">
