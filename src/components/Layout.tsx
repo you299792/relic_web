@@ -35,7 +35,7 @@ function FolderSearch({ folderId }: { folderId?: string }) {
   )
 }
 
-/** Search and "New item", on every page. */
+/** Search and "New item", on every page except Help and About. */
 function TopBar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -50,15 +50,17 @@ function TopBar() {
     setQuery('')
   }
 
+  // Pages to read, with nothing to search or add
+  if (pathname === '/help' || pathname === '/about') return null
+
   return (
     <div className="mb-8 flex justify-end gap-3">
       {folderPage ? (
         // Starts afresh in each folder
         <FolderSearch key={pathname} folderId={folder} />
       ) : (
-        // The Search page has its own box, and Help has none
-        pathname !== '/search' &&
-        pathname !== '/help' && (
+        // The Search page has its own box
+        pathname !== '/search' && (
           <form onSubmit={search} role="search" className={box}>
             <Search size={17} className="shrink-0 text-slate-400" />
             <input
