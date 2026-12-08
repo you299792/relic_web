@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Folder, FolderInput, FolderMinus, Pencil, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Folder, FolderInput, FolderMinus, Pencil, Trash2, Waypoints } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { setHidden, trashItem, updateItem } from '../data/api'
@@ -9,9 +9,10 @@ import { folderTree } from '../utils/folders'
 import { activeCollections } from '../utils/trash'
 import { useDialog } from './Dialog'
 import Dropdown, { Divider, Entry, Panel } from './Dropdown'
+import RelateItems from './RelateItems'
 
 /** `onClose(true)` hands the keyboard back to the button. */
-function Menu({ item, anchor, onClose }: { item: RelicItem; anchor: DOMRect; onClose: (refocus?: boolean) => void }) {
+function Menu({ item, anchor, onClose, onRelate }: { item: RelicItem; anchor: DOMRect; onClose: (refocus?: boolean) => void; onRelate: () => void }) {
   const { user } = useAuth()
   const { collections, canHide, reload } = useLibrary()
   const dialogs = useDialog()
@@ -114,6 +115,16 @@ function Menu({ item, anchor, onClose }: { item: RelicItem; anchor: DOMRect; onC
                 Remove from folder
               </Entry>
             )}
+            <Entry
+              icon={Waypoints}
+              onClick={() => {
+                onClose()
+                onRelate()
+              }}
+              onPointerEnter={() => setFolderRow(null)}
+            >
+              Add related items
+            </Entry>
             {canHide && (
               <Entry
                 icon={item.hiddenAt ? Eye : EyeOff}
@@ -141,11 +152,16 @@ function Menu({ item, anchor, onClose }: { item: RelicItem; anchor: DOMRect; onC
   )
 }
 
-/** The "⋮" on a card: edit, move to a folder or delete without opening the item. */
+/** The "⋮" on a card: edit, move to a folder, relate or delete without opening the item. */
 export default function ItemMenu({ item, className }: { item: RelicItem; className: string }) {
+  // Kept here rather than in the menu, which closes as the picker opens
+  const [relating, setRelating] = useState(false)
   return (
-    <Dropdown label="Item options" className={className}>
-      {(anchor, close) => <Menu item={item} anchor={anchor} onClose={close} />}
-    </Dropdown>
+    <>
+      <Dropdown label="Item options" className={className}>
+        {(anchor, close) => <Menu item={item} anchor={anchor} onClose={close} onRelate={() => setRelating(true)} />}
+      </Dropdown>
+      {relating && <RelateItems item={item} onClose={() => setRelating(false)} />}
+    </>
   )
 }

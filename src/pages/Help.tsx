@@ -26,7 +26,7 @@ const TOPICS: { icon: LucideIcon; color: string; title: string; questions: [stri
     questions: [
       ['Do I need an account?', 'On the website, yes: your archive is kept in your account. The phone app also works without one, saving everything on the phone.'],
       ['How do I add something?', 'Choose “New item” to save a link, a note or files. You can add tags and put it in a folder as you save it.'],
-      ['How do I connect related items?', 'Open an item and choose “Add related item”. The Relations page shows how your items connect.'],
+      ['How do I connect related items?', 'Choose “Add related items” in an item’s ⋮ menu or on its page, and tick as many as you like. The Relations page shows how your items connect.'],
     ],
   },
   {
