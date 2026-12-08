@@ -34,6 +34,8 @@ interface Drag {
   /** Where the press started, in the graph's own units. */
   from: Point
   view: View
+  /** The view to go back to if this turns out to be a click. */
+  before: View | null
   moved: boolean
 }
 
@@ -49,9 +51,12 @@ interface GraphProps {
   matches: ReadonlySet<string> | null
   /** An item pointed at outside the graph. */
   highlight: string | null
+  /** The item chosen by a click; a second click opens it. */
+  selected: string | null
+  onSelect: (id: string | null) => void
 }
 
-export default function Graph({ graph, saved, onSave, hidden, matches, highlight }: GraphProps) {
+export default function Graph({ graph, saved, onSave, hidden, matches, highlight, selected, onSelect }: GraphProps) {
   const navigate = useNavigate()
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -120,7 +125,7 @@ export default function Graph({ graph, saved, onSave, hidden, matches, highlight
     svg.current!.setPointerCapture(e.pointerId)
     // Held still while dragging, so the picture doesn't resize under the pointer
     setView(shown)
-    drag.current = { id, clientX: e.clientX, clientY: e.clientY, from: toGraph(e.clientX, e.clientY), view: shown, moved: false }
+    drag.current = { id, clientX: e.clientX, clientY: e.clientY, from: toGraph(e.clientX, e.clientY), view: shown, before: view, moved: false }
   }
 
   const pointFor = (current: Drag, e: PointerEvent): Point => {
@@ -150,8 +155,14 @@ export default function Graph({ graph, saved, onSave, hidden, matches, highlight
     const current = drag.current
     drag.current = null
     setMoving(null)
-    if (!current?.id) return
-    if (!current.moved) return void navigate(`/items/${current.id}`)
+    if (!current) return
+    if (!current.moved) {
+      // A click leaves the picture free to fit itself again
+      setView(current.before)
+      if (current.id && current.id === selected) return void navigate(`/items/${current.id}`)
+      return onSelect(current.id)
+    }
+    if (!current.id) return
     // The first move saves every node, so the others don't rearrange themselves afterwards
     const changes: Record<string, Point> = {}
     for (const [id, point] of positions) if (!(id in saved) && !(id in dropped)) changes[id] = unspread(point)
@@ -166,7 +177,7 @@ export default function Graph({ graph, saved, onSave, hidden, matches, highlight
   const visible = new Set(nodes.map((n) => n.item.id))
   const edges = graph.edges.filter((e) => visible.has(e.source) && visible.has(e.target))
   // What stays bright: the item pointed at and its neighbours, or what a search found
-  const pointed = moving?.id ?? hovered ?? highlight
+  const pointed = moving?.id ?? hovered ?? highlight ?? selected
   const focus = pointed
     ? new Set([pointed, ...edges.flatMap((e) => (e.source === pointed ? [e.target] : e.target === pointed ? [e.source] : []))])
     : matches
@@ -229,6 +240,7 @@ export default function Graph({ graph, saved, onSave, hidden, matches, highlight
               <title>{item.title}</title>
               <circle r={r + 7} fill={color} opacity={pointed === item.id || matches?.has(item.id) ? 0.35 : 0.15} />
               <circle r={r} fill={color} />
+              {selected === item.id && <circle r={r + 5} fill="none" stroke={color} strokeWidth={2.5} />}
               <Icon x={-r / 2} y={-r / 2} size={r} color="white" />
               <text
                 y={r + 18}
