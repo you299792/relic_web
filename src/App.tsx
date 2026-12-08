@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import { useAuth } from './context/AuthContext'
 import Account from './pages/Account'
@@ -8,6 +8,8 @@ import Collections from './pages/Collections'
 import ForgotPassword from './pages/ForgotPassword'
 import Home from './pages/Home'
 import Item from './pages/Item'
+import Landing from './pages/Landing'
+import { hasAuthResult } from './lib/auth-link'
 import NewItem from './pages/NewItem'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -25,10 +27,22 @@ function Only({ signedIn, children }: { signedIn: boolean; children: ReactNode }
   return children
 }
 
+/** The app for someone signed in. Anyone else sees the front page at "/", and signs in for the rest. */
+function AppOrLanding() {
+  const { user, loading } = useAuth()
+  const { pathname, search } = useLocation()
+  if (loading) return null
+  if (user) return <Layout />
+  if (pathname !== '/') return <Navigate to="/login" replace />
+  // A sign-in link that came back here instead of to the sign-in page
+  if (hasAuthResult(search)) return <Navigate to={`/login${search}`} replace />
+  return <Landing />
+}
+
 function App() {
   return (
     <Routes>
-      <Route element={<Only signedIn><Layout /></Only>}>
+      <Route element={<AppOrLanding />}>
         <Route path="/" element={<Home />} />
         <Route path="/items/new" element={<NewItem />} />
         <Route path="/items/:id" element={<Item />} />

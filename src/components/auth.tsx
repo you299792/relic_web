@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { createContext, useContext, useId, useState, type InputHTMLAttributes, type ReactNode, useEffect } from 'react'
 import { Eye, EyeOff, FileText, Folder, Link as LinkIcon, Paperclip, Smartphone, Waypoints } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -62,17 +62,23 @@ interface AuthShellProps {
 }
 
 export function AuthShell({ title, subtitle, hero, other, below, children }: AuthShellProps) {
+  // Coming from far down the front page
+  // The braces matter: newer browsers return a Promise here, which React would mistake for a cleanup
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+
   return (
     <main className="grid min-h-screen grid-cols-1 content-start bg-white dark:bg-slate-950 lg:grid-cols-[1fr_minmax(0,36rem)_minmax(0,30rem)_1fr] lg:grid-rows-[minmax(24rem,54vh)_1fr] lg:content-stretch">
       <div aria-hidden="true" className="col-start-1 row-start-1 -col-end-1 bg-indigo-600" />
 
       <div className="relative col-start-1 row-start-1 flex min-w-0 flex-col px-6 pt-6 pb-20 text-white lg:col-start-2 lg:pr-8 lg:pb-8">
-        <div className="flex items-center gap-2.5">
+        <Link to="/" className="flex items-center gap-2.5 self-start">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white">
             <img src="/relic-logo.png" alt="" className="h-7 w-7 object-contain" />
           </span>
           <span className="text-xl font-extrabold tracking-tight">Relic</span>
-        </div>
+        </Link>
         <div className="flex flex-1 items-center justify-between gap-6 pt-8 lg:pt-0">
           <div className="max-w-72">
             <p className="text-3xl font-extrabold tracking-tight">{hero[0]}</p>

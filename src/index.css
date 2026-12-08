@@ -14,3 +14,26 @@
 :root {
   color-scheme: light dark;
 }
+
+/* The front page's gentle motion, used only where motion is welcome */
+@theme {
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-drift: drift 9s ease-in-out infinite;
+  --animate-flow: flow 1.2s linear infinite;
+
+  @keyframes float {
+    50% { translate: 0 -10px; }
+  }
+  @keyframes drift {
+    50% { translate: 8px -12px; rotate: 20deg; }
+  }
+  @keyframes flow {
+    to { stroke-dashoffset: -24; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
