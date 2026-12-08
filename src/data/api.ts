@@ -175,6 +175,11 @@ export async function updateItem(userId: string, id: string, changes: ItemChange
   }
 }
 
+/** Puts several items in a folder at once. */
+export async function moveItems(ids: string[], collectionId: string) {
+  check((await supabase.from('items').update({ collection_id: collectionId }).in('id', ids)).error)
+}
+
 /** Moves an item to Recently Deleted. */
 export async function trashItem(id: string) {
   check((await supabase.from('items').update({ deleted_at: new Date().toISOString() }).eq('id', id)).error)
