@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import { useAuth } from './context/AuthContext'
+import About from './pages/About'
 import Account from './pages/Account'
 import Collection from './pages/Collection'
 import Collections from './pages/Collections'
@@ -60,6 +61,7 @@ function App() {
         <Route path="/hidden" element={<Hidden />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/about" element={<About />} />
       </Route>
       <Route path="/login" element={<Only signedIn={false}><Login /></Only>} />
       <Route path="/register" element={<Only signedIn={false}><Register /></Only>} />
