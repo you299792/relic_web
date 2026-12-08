@@ -33,6 +33,8 @@ export interface Library {
   links: ItemLink[]
   /** Where items were placed in the graph. */
   positions: SavedPositions
+  /** False until the database has the column that records hidden items. */
+  canHide: boolean
 }
 
 function check(error: { message: string } | null) {
@@ -53,10 +55,23 @@ async function fetchAll(table: string, columns: string, order: string[]) {
   }
 }
 
+/** When each hidden item was hidden, or null if the database can't record that yet. */
+async function fetchHidden(): Promise<Map<string, string> | null> {
+  const hidden = new Map<string, string>()
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('items').select('id,hidden_at').not('hidden_at', 'is', null).order('id').range(from, from + PAGE - 1)
+    // "No such column": supabase/add-item-hidden.sql hasn't been run
+    if (error?.code === '42703') return null
+    check(error)
+    for (const row of data ?? []) hidden.set(String(row.id), String(row.hidden_at))
+    if ((data?.length ?? 0) < PAGE) return hidden
+  }
+}
+
 const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt)
 
 export async function fetchLibrary(): Promise<Library> {
-  const [items, collections, tags, itemTags, links, positions] = await Promise.all([
+  const [items, collections, tags, itemTags, links, positions, hidden] = await Promise.all([
     fetchAll(
       'items',
       'id,category,type,title,source,url,note,image_url,file_path,thumbnail_path,file_name,file_size,mime_type,attachments,collection_id,created_at,deleted_at,deleted_with',
@@ -67,6 +82,7 @@ export async function fetchLibrary(): Promise<Library> {
     fetchAll('item_tags', 'item_id,tag_id', ['item_id', 'tag_id']),
     fetchAll('item_links', 'id,from_id,to_id,created_at', ['id']),
     fetchAll('graph_positions', 'item_id,x,y', ['item_id']),
+    fetchHidden(),
   ])
 
   const tagName = new Map(tags.map((t) => [String(t.id), String(t.name)]))
@@ -82,12 +98,13 @@ export async function fetchLibrary(): Promise<Library> {
     items: items
       .map((r) => {
         const item = rowToItem(makeItemRow(r, tagsByItem.get(String(r.id)) ?? []))
-        return { ...item, savedAt: formatSavedAt(item.createdAt) }
+        return { ...item, savedAt: formatSavedAt(item.createdAt), hiddenAt: hidden?.get(item.id) ?? null }
       })
       .sort(newestFirst),
     collections: collections.map((r) => rowToCollection(makeCollectionRow(r))).sort(newestFirst),
     links: links.map((r) => rowToLink(makeLinkRow(r))),
     positions: Object.fromEntries(positions.map(makePositionRow).map((p) => [p.item_id, { x: p.x, y: p.y }])),
+    canHide: !!hidden,
   }
 }
 
@@ -178,6 +195,10 @@ export async function updateItem(userId: string, id: string, changes: ItemChange
 /** Puts several items in a folder at once. */
 export async function moveItems(ids: string[], collectionId: string) {
   check((await supabase.from('items').update({ collection_id: collectionId }).in('id', ids)).error)
+}
+
+export async function setHidden(id: string, hidden: boolean) {
+  check((await supabase.from('items').update({ hidden_at: hidden ? new Date().toISOString() : null }).eq('id', id)).error)
 }
 
 /** Moves an item to Recently Deleted. */

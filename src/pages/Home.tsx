@@ -8,6 +8,7 @@ import { useLibrary } from '../data/library'
 import type { ItemCategory, RelicItem } from '../types/models'
 import { getAttachments } from '../utils/attachments'
 import { buildGraph } from '../utils/graph'
+import { isShown } from '../utils/hidden'
 import { popularTags } from '../utils/search'
 import { sortItems } from '../utils/sort'
 import { activeCollections, isDeleted } from '../utils/trash'
@@ -58,11 +59,12 @@ export default function Home() {
   const controls = useSortAndView()
 
   const live = items.filter((item) => !isDeleted(item))
-  const count = (category: ItemCategory) => live.filter((item) => item.category === category).length
+  const shown = items.filter(isShown)
+  const count = (category: ItemCategory) => shown.filter((item) => item.category === category).length
   const folders = activeCollections(collections)
     .filter((f) => !f.parentId)
     .sort((a, b) => a.name.localeCompare(b.name))
-  const tags = popularTags(live, 12)
+  const tags = popularTags(shown, 12)
   const hasSide = folders.length > 0 || tags.length > 0
 
   return (
@@ -120,7 +122,7 @@ export default function Home() {
                 ))}
                 <SortAndView {...controls} />
               </div>
-              <ItemGrid items={sortItems(live.filter(active.keep), controls.sort)} layout={controls.view} empty="Nothing of this kind yet." />
+              <ItemGrid items={sortItems(shown.filter(active.keep), controls.sort)} layout={controls.view} empty={shown.length ? 'Nothing of this kind yet.' : 'Everything here is hidden. Open “Hidden” in the sidebar to bring items back.'} />
             </div>
 
             {hasSide && (
@@ -136,7 +138,7 @@ export default function Home() {
                         <Folder size={17} className="shrink-0" color={folder.color} />
                         <span className="min-w-0 flex-1 truncate">{folder.name}</span>
                         <span className="text-xs font-medium text-slate-400">
-                          {live.filter((i) => i.collectionId === folder.id).length}
+                          {shown.filter((i) => i.collectionId === folder.id).length}
                         </span>
                       </Link>
                     ))}

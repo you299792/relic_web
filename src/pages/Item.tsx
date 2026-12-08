@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Pencil, Trash2, EyeOff } from 'lucide-react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import FileList from '../components/FileList'
 import { CATEGORY_COLORS } from '../components/Graph'
@@ -8,7 +8,7 @@ import RelatedItems from '../components/RelatedItems'
 import Page from '../components/Page'
 import { useDialog } from '../components/Dialog'
 import { useAuth } from '../context/AuthContext'
-import { trashItem, updateItem, type ItemChanges } from '../data/api'
+import { setHidden, trashItem, updateItem, type ItemChanges } from '../data/api'
 import { useSignedUrl } from '../data/files'
 import { useLibrary } from '../data/library'
 import type { RelicItem } from '../types/models'
@@ -110,6 +110,17 @@ export default function Item() {
     }
   }
 
+  const unhide = async () => {
+    setFailed(null)
+    try {
+      await setHidden(item.id, false)
+      await reload()
+    } catch (err) {
+      console.error('Failed to unhide the item:', err)
+      setFailed('Couldn’t unhide. Try again.')
+    }
+  }
+
   const type = TYPES[item.category] ?? TYPES.note
   const TypeIcon = type.icon
   const color = CATEGORY_COLORS[item.category]
@@ -133,6 +144,14 @@ export default function Item() {
   return (
     <article className="mx-auto max-w-6xl">
       {back}
+      {item.hiddenAt && (
+        <p className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-200/70 dark:bg-slate-800 px-4 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          <EyeOff size={16} /> Hidden from Home and folders.
+          <button type="button" onClick={() => void unhide()} className="ml-auto cursor-pointer font-bold text-indigo-600 dark:text-indigo-400">
+            Unhide
+          </button>
+        </p>
+      )}
       <header className={`${panel} mb-4 sm:p-7`} style={{ backgroundImage: `linear-gradient(135deg, ${color}33, ${color}08 70%)` }}>
         <p className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-white" style={{ background: color }}>

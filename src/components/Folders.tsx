@@ -5,8 +5,9 @@ import { useAuth } from '../context/AuthContext'
 import { createFolder } from '../data/api'
 import { useLibrary } from '../data/library'
 import type { Collection } from '../types/models'
-import { activeCollections, isDeleted } from '../utils/trash'
+import { activeCollections } from '../utils/trash'
 import { FOLDER_COLORS } from '../utils/folders'
+import { isShown } from '../utils/hidden'
 
 const ICONS = { link: LinkIcon, note: FileText, file: Paperclip }
 /** The newest items named on a folder's card. */
@@ -53,7 +54,7 @@ export default function Folders({ parentId }: { parentId: string | null }) {
   }
 
   const details = (folder: Collection) => {
-    const inside = items.filter((i) => i.collectionId === folder.id && !isDeleted(i))
+    const inside = items.filter((i) => i.collectionId === folder.id && isShown(i))
     const subfolders = active.filter((f) => f.parentId === folder.id).length
     return { inside, summary: plural(inside.length, 'item') + (subfolders ? ` · ${plural(subfolders, 'subfolder')}` : '') }
   }

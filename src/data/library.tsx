@@ -17,6 +17,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     collections: [],
     links: [],
     positions: {},
+    canHide: false,
     loading: true,
     error: null,
   })

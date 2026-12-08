@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useLibrary } from '../data/library'
 import { folderPath } from '../utils/folders'
 import { searchItems, searchTerms } from '../utils/search'
-import { activeCollections, folderTreeIds, isDeleted } from '../utils/trash'
+import { activeCollections, folderTreeIds } from '../utils/trash'
+import { isShown } from '../utils/hidden'
 import Empty from './Empty'
 import ItemGrid, { type Layout } from './ItemGrid'
 
@@ -25,7 +26,7 @@ export default function FolderResults({ query, within, layout }: { query: string
   // The folder being searched doesn't count as a match, or its name would find everything in it
   const names = new Map(active.filter((f) => f.id !== within).map((f) => [f.id, f.name]))
   const found = searchItems(
-    items.filter((i) => !isDeleted(i) && i.collectionId && scope.has(i.collectionId)),
+    items.filter((i) => isShown(i) && i.collectionId && scope.has(i.collectionId)),
     query,
     'All',
     names,

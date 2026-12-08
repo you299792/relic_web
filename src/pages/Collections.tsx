@@ -4,7 +4,8 @@ import Folders from '../components/Folders'
 import Page from '../components/Page'
 import { useLibrary } from '../data/library'
 import { useSortAndView } from '../components/SortAndView'
-import { activeCollections, isDeleted } from '../utils/trash'
+import { activeCollections } from '../utils/trash'
+import { isShown } from '../utils/hidden'
 
 export default function Collections() {
   const { collections, items, loading, error } = useLibrary()
@@ -13,7 +14,7 @@ export default function Collections() {
 
   const folders = activeCollections(collections)
   const ids = new Set(folders.map((f) => f.id))
-  const filed = items.filter((i) => i.collectionId && ids.has(i.collectionId) && !isDeleted(i)).length
+  const filed = items.filter((i) => i.collectionId && ids.has(i.collectionId) && isShown(i)).length
   const subtitle =
     loading || folders.length === 0
       ? 'Group what belongs together.'

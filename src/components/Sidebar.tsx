@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  ChevronDown, Folder, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Tag, Trash2, Waypoints, X, type LucideIcon,
+  ChevronDown, EyeOff, Folder, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Tag, Trash2, Waypoints, X, type LucideIcon,
 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -113,7 +113,7 @@ export default function Sidebar() {
         className={`min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3 max-md:max-h-[calc(100dvh-4rem)] md:flex ${menu ? 'flex' : 'hidden'}`}
       >
         <nav aria-label="Main" className="flex flex-col gap-1">
-          <Item to="/" label="Home" icon={House} count={live.length} collapsed={collapsed} />
+          <Item to="/" label="Home" icon={House} count={live.filter((i) => !i.hiddenAt).length} collapsed={collapsed} />
           <Item to="/search" label="Search" icon={Search} collapsed={collapsed} />
 
           <Heading collapsed={collapsed}>Organize</Heading>
@@ -166,6 +166,7 @@ export default function Sidebar() {
         </nav>
 
         <div className="mt-auto flex flex-col gap-1 pt-4">
+          <Item to="/hidden" label="Hidden" icon={EyeOff} count={live.filter((i) => i.hiddenAt).length} collapsed={collapsed} />
           <Item to="/trash" label="Recently Deleted" icon={Trash2} count={trashed} collapsed={collapsed} />
           <div className={`mt-2 flex items-center gap-1 border-t border-slate-200 dark:border-slate-800 pt-3 ${collapsed ? 'md:flex-col' : ''}`}>
             <NavLink

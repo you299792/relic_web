@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Folder, FolderInput, FolderMinus, Pencil, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Folder, FolderInput, FolderMinus, Pencil, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { trashItem, updateItem } from '../data/api'
+import { setHidden, trashItem, updateItem } from '../data/api'
 import { useLibrary } from '../data/library'
 import type { RelicItem } from '../types/models'
 import { folderTree } from '../utils/folders'
@@ -13,7 +13,7 @@ import Dropdown, { Divider, Entry, Panel } from './Dropdown'
 /** `onClose(true)` hands the keyboard back to the button. */
 function Menu({ item, anchor, onClose }: { item: RelicItem; anchor: DOMRect; onClose: (refocus?: boolean) => void }) {
   const { user } = useAuth()
-  const { collections, reload } = useLibrary()
+  const { collections, canHide, reload } = useLibrary()
   const dialogs = useDialog()
   const navigate = useNavigate()
   /** Where the side menu hangs from; null while it is shut. */
@@ -112,6 +112,16 @@ function Menu({ item, anchor, onClose }: { item: RelicItem; anchor: DOMRect; onC
             {current && (
               <Entry icon={FolderMinus} disabled={busy} onClick={() => move(null)} onPointerEnter={() => setFolderRow(null)}>
                 Remove from folder
+              </Entry>
+            )}
+            {canHide && (
+              <Entry
+                icon={item.hiddenAt ? Eye : EyeOff}
+                disabled={busy}
+                onClick={() => void change(() => setHidden(item.id, !item.hiddenAt), item.hiddenAt ? 'Couldn’t unhide the item' : 'Couldn’t hide the item')}
+                onPointerEnter={() => setFolderRow(null)}
+              >
+                {item.hiddenAt ? 'Unhide' : 'Hide'}
               </Entry>
             )}
             <Divider />

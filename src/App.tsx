@@ -6,6 +6,7 @@ import Account from './pages/Account'
 import Collection from './pages/Collection'
 import Collections from './pages/Collections'
 import ForgotPassword from './pages/ForgotPassword'
+import Hidden from './pages/Hidden'
 import Home from './pages/Home'
 import Item from './pages/Item'
 import Landing from './pages/Landing'
@@ -51,6 +52,7 @@ function App() {
         <Route path="/collections/:id" element={<Collection />} />
         <Route path="/relations" element={<Relations />} />
         <Route path="/tags" element={<Tags />} />
+        <Route path="/hidden" element={<Hidden />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/account" element={<Account />} />
       </Route>

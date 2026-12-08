@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Copy, ExternalLink, FileText, Folder, Link as LinkIcon, Paperclip, Waypoints } from 'lucide-react'
+import { Check, Copy, ExternalLink, EyeOff, FileText, Folder, Link as LinkIcon, Paperclip, Waypoints } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSignedUrl } from '../data/files'
 import { useLibrary } from '../data/library'
@@ -210,6 +210,11 @@ export function ItemCard({ item, layout = 'grid', controls = true }: { item: Rel
             ))}
             {item.tags.length > TAGS && <li className="py-0.5 text-xs font-semibold text-slate-400">+{item.tags.length - TAGS}</li>}
           </ul>
+        )}
+        {item.hiddenAt && (
+          <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
+            <EyeOff size={13} /> Hidden
+          </p>
         )}
         {(folder || related > 0) && (
           <div className="mt-3 flex items-center gap-3 border-t border-slate-900/5 dark:border-white/10 pt-3 text-xs font-semibold text-slate-500 dark:text-slate-400">

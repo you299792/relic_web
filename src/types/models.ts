@@ -43,6 +43,8 @@ export interface RelicItem {
   deletedAt?: string | null;
   /** Set when deleted together with a folder: that folder's id. They are restored together. */
   deletedWith?: string | null;
+  /** Set while the item is hidden from Home and folders. */
+  hiddenAt?: string | null;
 }
 
 /** A two-way "related items" connection. Stored once; check both ids. */

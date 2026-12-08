@@ -14,6 +14,7 @@ import { useLibrary } from '../data/library'
 import { activeCollections, folderTreeIds, isDeleted } from '../utils/trash'
 import { folderPath } from '../utils/folders'
 import { sortItems } from '../utils/sort'
+import { isHidden, isShown } from '../utils/hidden'
 
 export default function Collection() {
   const { id = '' } = useParams()
@@ -39,7 +40,8 @@ export default function Collection() {
     )
   }
 
-  const inside = items.filter((i) => i.collectionId === id && !isDeleted(i))
+  const inside = items.filter((i) => i.collectionId === id && isShown(i))
+  const hiddenHere = items.filter((i) => i.collectionId === id && !isDeleted(i) && isHidden(i)).length
   const treeIds = new Set(folderTreeIds(collections, id))
   const treeItems = items.filter((i) => i.collectionId && treeIds.has(i.collectionId) && !isDeleted(i)).length
 
@@ -116,6 +118,12 @@ export default function Collection() {
             <h1 className="break-words text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">{folder.name}</h1>
             <p className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
               {inside.length} {inside.length === 1 ? 'item' : 'items'}
+              {hiddenHere > 0 && (
+                <>
+                  {' · '}
+                  <Link to="/hidden" className="hover:text-indigo-500 hover:underline">{hiddenHere} hidden</Link>
+                </>
+              )}
             </p>
           </div>
           <Dropdown

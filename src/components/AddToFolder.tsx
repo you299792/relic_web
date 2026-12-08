@@ -4,7 +4,8 @@ import { moveItems } from '../data/api'
 import { useLibrary } from '../data/library'
 import type { Collection } from '../types/models'
 import { searchItems } from '../utils/search'
-import { activeCollections, isDeleted } from '../utils/trash'
+import { activeCollections } from '../utils/trash'
+import { isShown } from '../utils/hidden'
 
 const TYPES = {
   link: { icon: LinkIcon, tint: 'bg-indigo-500/15 text-indigo-500' },
@@ -35,7 +36,7 @@ export default function AddToFolder({ folder, onClose }: { folder: Collection; o
   // A deleted folder isn't in this list, so its items count as having none
   const folders = new Map(activeCollections(collections).map((c) => [c.id, c]))
   const folderNames = new Map([...folders].map(([id, c]) => [id, c.name]))
-  const choosable = items.filter((i) => !isDeleted(i) && i.collectionId !== folder.id)
+  const choosable = items.filter((i) => isShown(i) && i.collectionId !== folder.id)
   const shown = searchItems(choosable, query, 'All', folderNames)
   // Ticks stay while searching for something else
   const picked = choosable.filter((i) => chosen.has(i.id))
