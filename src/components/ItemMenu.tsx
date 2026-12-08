@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, Folder, FolderInput, MoreVertical, Pencil, Trash2, type LucideIcon } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Folder, FolderInput, FolderMinus, MoreVertical, Pencil, Trash2, type LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { trashItem, updateItem } from '../data/api'
@@ -219,6 +219,11 @@ function Menu({ item, anchor, onClose }: { item: RelicItem; anchor: DOMRect; onC
               <span className="flex-1">Move to folder</span>
               <ChevronRight size={15} className="text-slate-400" />
             </Entry>
+            {current && (
+              <Entry icon={FolderMinus} disabled={busy} onClick={() => move(null)} onPointerEnter={() => setFolderRow(null)}>
+                Remove from folder
+              </Entry>
+            )}
             <Divider />
             <Entry icon={Trash2} danger onClick={() => setConfirming(true)} onPointerEnter={() => setFolderRow(null)}>
               Delete
