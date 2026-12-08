@@ -8,6 +8,7 @@ import Folders from '../components/Folders'
 import ItemGrid from '../components/ItemGrid'
 import SortAndView, { useSortAndView } from '../components/SortAndView'
 import { useDialog } from '../components/Dialog'
+import Dropdown, { Divider, Entry, Panel } from '../components/Dropdown'
 import { trashFolder, updateFolder } from '../data/api'
 import { useLibrary } from '../data/library'
 import { activeCollections, folderTreeIds, isDeleted } from '../utils/trash'
@@ -84,9 +85,6 @@ export default function Collection() {
     if (answer) await remove(answer.value === 'all')
   }
 
-  const action =
-    'inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3.5 py-2 text-sm font-bold'
-
   const addExisting = (
     <button
       type="button"
@@ -120,14 +118,29 @@ export default function Collection() {
               {inside.length} {inside.length === 1 ? 'item' : 'items'}
             </p>
           </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => void rename()} className={`${action} text-slate-700 dark:text-slate-200 hover:border-indigo-500`}>
-              <Pencil size={14} /> Rename
-            </button>
-            <button type="button" onClick={() => void askToDelete()} className={`${action} text-red-500 hover:border-red-500`}>
-              <Trash2 size={14} /> Delete folder
-            </button>
-          </div>
+          <Dropdown
+            label="Folder options"
+            size={20}
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center self-start rounded-full border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-200 hover:border-indigo-500 aria-expanded:border-indigo-500"
+          >
+            {(anchor, close) => {
+              const pick = (run: () => Promise<void>) => () => {
+                close()
+                void run()
+              }
+              return (
+                <Panel anchor={anchor} label={`Options for ${folder.name}`}>
+                  <Entry icon={Pencil} onClick={pick(rename)}>
+                    Rename
+                  </Entry>
+                  <Divider />
+                  <Entry icon={Trash2} danger onClick={pick(askToDelete)}>
+                    Delete folder
+                  </Entry>
+                </Panel>
+              )
+            }}
+          </Dropdown>
         </div>
       </header>
 
