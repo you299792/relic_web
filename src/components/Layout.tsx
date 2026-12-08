@@ -56,8 +56,9 @@ function TopBar() {
         // Starts afresh in each folder
         <FolderSearch key={pathname} folderId={folder} />
       ) : (
-        // The Search page has its own box
-        pathname !== '/search' && (
+        // The Search page has its own box, and Help has none
+        pathname !== '/search' &&
+        pathname !== '/help' && (
           <form onSubmit={search} role="search" className={box}>
             <Search size={17} className="shrink-0 text-slate-400" />
             <input
