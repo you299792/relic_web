@@ -5,6 +5,16 @@
     <link rel="icon" type="image/png" href="/relic-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Relic</title>
+    <script>
+      (() => {
+        try {
+          const mode = localStorage.getItem('relic:theme') || 'system';
+          const dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

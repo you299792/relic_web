@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import {
-  ChevronDown, CircleHelp, EyeOff, Folder, House, Info, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Shield, Tag, Trash2, Waypoints, X, type LucideIcon,
+  ChevronDown, CircleHelp, EyeOff, Folder, House, Info, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Shield, Sun, Tag, Trash2, Waypoints, X, type LucideIcon,
 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../data/library'
+import { useThemeMode, type ThemeMode } from '../hooks/useThemeMode'
 import { supabase } from '../lib/supabase'
 import { displayName } from '../utils/auth'
 import { buildGraph } from '../utils/graph'
@@ -60,6 +61,60 @@ function Heading({ children, collapsed }: { children: string; collapsed: boolean
       {/* Collapsed, a line stands in for the heading */}
       {collapsed && <hr className="mx-3 my-3 hidden border-slate-200 dark:border-slate-800 md:block" />}
     </>
+  )
+}
+
+const THEMES: { value: ThemeMode; label: string; icon: LucideIcon }[] = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+]
+
+function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
+  const [mode, setMode] = useThemeMode()
+  const current = THEMES.find((t) => t.value === mode) ?? THEMES[2]
+  const next = THEMES[(THEMES.findIndex((t) => t.value === mode) + 1) % THEMES.length]
+  const CurrentIcon = current.icon
+
+  return (
+    <div className="pt-2">
+      {collapsed && (
+        <button
+          type="button"
+          onClick={() => setMode(next.value)}
+          title={`Theme: ${current.label} (switch to ${next.label})`}
+          aria-label={`Theme: ${current.label}. Switch to ${next.label}`}
+          className="mx-auto hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-500 md:flex"
+        >
+          <CurrentIcon size={17} />
+        </button>
+      )}
+      <div
+        role="group"
+        aria-label="Theme"
+        className={`grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1 ${collapsed ? 'md:hidden' : ''}`}
+      >
+        {THEMES.map(({ value, label, icon: Icon }) => {
+          const active = mode === value
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMode(value)}
+              aria-pressed={active}
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition ${
+                active
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <Icon size={13} />
+              <span>{label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -171,6 +226,7 @@ export default function Sidebar() {
           <Item to="/help" label="Help & Support" icon={CircleHelp} collapsed={collapsed} />
           <Item to="/about" label="About" icon={Info} collapsed={collapsed} />
           <Item to="/privacy" label="Privacy Policy" icon={Shield} collapsed={collapsed} />
+          <ThemeSwitch collapsed={collapsed} />
           <div className={`mt-2 flex items-center gap-1 border-t border-slate-200 dark:border-slate-800 pt-3 ${collapsed ? 'md:flex-col' : ''}`}>
             <NavLink
               to="/account"

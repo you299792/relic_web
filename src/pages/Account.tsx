@@ -1,10 +1,11 @@
-import { FileText, Folder, LogOut, Mail, Tag, type LucideIcon } from 'lucide-react'
+import { FileText, Folder, LogOut, Mail, Monitor, Moon, Sun, Tag, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ChangePassword from '../components/ChangePassword'
 import DeleteAccount from '../components/DeleteAccount'
 import Page from '../components/Page'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../data/library'
+import { useThemeMode, type ThemeMode } from '../hooks/useThemeMode'
 import { supabase } from '../lib/supabase'
 import { displayName, hasPassword } from '../utils/auth'
 import { activeCollections, isDeleted } from '../utils/trash'
@@ -25,9 +26,16 @@ function Stat({ to, icon: Icon, tint, count, label }: { to: string; icon: Lucide
   )
 }
 
+const THEMES: { value: ThemeMode; label: string; hint: string; icon: LucideIcon }[] = [
+  { value: 'light', label: 'Light', hint: 'Always use light appearance', icon: Sun },
+  { value: 'dark', label: 'Dark', hint: 'Always use dark appearance', icon: Moon },
+  { value: 'system', label: 'System', hint: 'Follow your device setting', icon: Monitor },
+]
+
 export default function Account() {
   const { user } = useAuth()
   const { items, collections, loading } = useLibrary()
+  const [theme, setTheme] = useThemeMode()
   if (!user) return null
 
   const name = displayName(user)
@@ -82,6 +90,42 @@ export default function Account() {
           <Stat to="/collections" icon={Folder} tint="bg-amber-500/15 text-amber-500" count={count(activeCollections(collections).length)} label="Folders" />
           <Stat to="/tags" icon={Tag} tint="bg-emerald-500/15 text-emerald-500" count={count(new Set(live.flatMap((i) => i.tags)).size)} label="Tags" />
         </div>
+
+        <section className={`${panel} mb-4 p-6`}>
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">Appearance</h2>
+          <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">Choose how Relic looks on this browser.</p>
+          <div role="radiogroup" aria-label="Appearance" className="grid gap-3 sm:grid-cols-3">
+            {THEMES.map(({ value, label, hint, icon: Icon }) => {
+              const active = theme === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTheme(value)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
+                    active
+                      ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      active ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    <Icon size={17} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900 dark:text-slate-100">{label}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <div className={`${panel} p-6`}>
