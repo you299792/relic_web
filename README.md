@@ -162,6 +162,28 @@ Vite prints the local URL, commonly `http://localhost:5173`.
 
 ## Supabase schema
 
+The complete schema and Edge Functions are included in this repository:
+
+- [`supabase/schema.sql`](supabase/schema.sql) - full baseline schema
+- [`supabase/migrations/`](supabase/migrations/) - ordered migrations
+- [`supabase/functions/feed/index.ts`](supabase/functions/feed/index.ts) - allowlisted article feed proxy
+- [`supabase/functions/delete-account/index.ts`](supabase/functions/delete-account/index.ts) - authenticated account deletion
+- [`supabase/config.toml`](supabase/config.toml) - local Supabase CLI defaults
+
+To apply the setup with the Supabase CLI:
+
+```powershell
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase db push
+npx supabase functions deploy feed --project-ref <project-ref>
+npx supabase functions deploy delete-account --project-ref <project-ref>
+```
+
+The baseline migration creates tables, enums, RLS policies, profile synchronization, storage policies and the private `item-files` bucket. The two follow-up migrations add multi-file attachments and hidden items for databases created before those features existed.
+
+Before applying migrations to an existing project, review the SQL and confirm that table names, bucket names and auth triggers do not conflict with current schema objects.
+
 The web app and phone app share the following data concepts:
 
 | Table | Purpose |
