@@ -1,11 +1,49 @@
 import { createContext, useContext, useId, useState, type InputHTMLAttributes, type ReactNode, useEffect } from 'react'
-import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useThemeMode } from '../hooks/useThemeMode'
 import { supabase } from '../lib/supabase'
 import { Constellation, Shapes } from './landing/Visuals'
 
 /** The labels and buttons look different on these pages than on the Account page. */
 const InShell = createContext(false)
+
+function ThemeButtons() {
+  const [mode, setMode] = useThemeMode()
+
+  return (
+    <div className="flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-lg shadow-indigo-950/5 dark:border-slate-800 dark:bg-slate-900" role="group" aria-label="Theme">
+      <button
+        type="button"
+        onClick={() => setMode('light')}
+        aria-label="Use light mode"
+        aria-pressed={mode === 'light'}
+        title="Light mode"
+        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+          mode === 'light'
+            ? 'bg-indigo-600 text-white'
+            : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+        }`}
+      >
+        <Sun size={16} />
+      </button>
+      <button
+        type="button"
+        onClick={() => setMode('dark')}
+        aria-label="Use dark mode"
+        aria-pressed={mode === 'dark'}
+        title="Dark mode"
+        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+          mode === 'dark'
+            ? 'bg-indigo-600 text-white'
+            : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+        }`}
+      >
+        <Moon size={16} />
+      </button>
+    </div>
+  )
+}
 
 interface AuthShellProps {
   title: string
@@ -37,15 +75,18 @@ export function AuthShell({ title, subtitle, hero, other, below, children }: Aut
             <img src="/relic-logo.png" alt="" className="h-9 w-9 object-contain" />
             <span className="text-2xl font-extrabold tracking-tight text-indigo-950 dark:text-white">Relic</span>
           </Link>
-          <Link
-            to="/"
-            className="group inline-flex items-center gap-2 rounded-full bg-white dark:bg-slate-900 py-1.5 pr-4 pl-1.5 text-sm font-bold text-indigo-700 dark:text-indigo-300 shadow-lg shadow-indigo-950/5 hover:bg-indigo-50 dark:hover:bg-slate-800"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-white transition group-hover:-translate-x-0.5">
-              <ArrowLeft size={15} />
-            </span>
-            Back to home
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeButtons />
+            <Link
+              to="/"
+              className="group inline-flex items-center gap-2 rounded-full bg-white dark:bg-slate-900 py-1.5 pr-4 pl-1.5 text-sm font-bold text-indigo-700 dark:text-indigo-300 shadow-lg shadow-indigo-950/5 hover:bg-indigo-50 dark:hover:bg-slate-800"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-white transition group-hover:-translate-x-0.5">
+                <ArrowLeft size={15} />
+              </span>
+              <span className="hidden sm:inline">Back to home</span>
+            </Link>
+          </div>
         </div>
 
         <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center pt-10">

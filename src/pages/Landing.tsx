@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { ArrowRight, Check, FileText, FolderTree, Link as LinkIcon, Paperclip, Waypoints, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Check, FileText, FolderTree, Link as LinkIcon, Moon, Paperclip, Sun, Waypoints, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AppWindow, Constellation, Devices, MINI, RelationMap, Shapes } from '../components/landing/Visuals'
+import { useThemeMode } from '../hooks/useThemeMode'
 
 const SECTIONS = [
   { href: '#about', label: 'About' },
@@ -32,6 +33,43 @@ const body = 'mt-4 leading-relaxed text-slate-600 dark:text-slate-400'
 const wrap = 'mx-auto w-full max-w-6xl px-6'
 const split = `${wrap} relative grid items-center gap-12 lg:grid-cols-2`
 const tinted = 'bg-slate-50 dark:bg-slate-900/50'
+
+function ThemeButtons() {
+  const [mode, setMode] = useThemeMode()
+
+  return (
+    <div className="flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-lg shadow-indigo-950/5 dark:border-slate-800 dark:bg-slate-900" role="group" aria-label="Theme">
+      <button
+        type="button"
+        onClick={() => setMode('light')}
+        aria-label="Use light mode"
+        aria-pressed={mode === 'light'}
+        title="Light mode"
+        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+          mode === 'light'
+            ? 'bg-indigo-600 text-white'
+            : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+        }`}
+      >
+        <Sun size={16} />
+      </button>
+      <button
+        type="button"
+        onClick={() => setMode('dark')}
+        aria-label="Use dark mode"
+        aria-pressed={mode === 'dark'}
+        title="Dark mode"
+        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+          mode === 'dark'
+            ? 'bg-indigo-600 text-white'
+            : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+        }`}
+      >
+        <Moon size={16} />
+      </button>
+    </div>
+  )
+}
 
 function Heading({ eyebrow, children, light }: { eyebrow: string; children: ReactNode; light?: boolean }) {
   return (
@@ -87,7 +125,8 @@ export default function Landing() {
                 <img src="/relic-logo.png" alt="" className="h-9 w-9 object-contain" />
                 <span className="text-2xl font-extrabold tracking-tight text-indigo-950 dark:text-white">Relic</span>
               </span>
-              <span className="flex items-center gap-4 text-sm font-bold lg:hidden">
+              <span className="flex items-center gap-2 text-sm font-bold lg:hidden">
+                <ThemeButtons />
                 <Link to="/login" className="text-indigo-600 dark:text-indigo-400">Sign in</Link>
                 <Link to="/register" className="rounded-full bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">Register</Link>
               </span>
@@ -130,6 +169,7 @@ export default function Landing() {
             {SECTIONS.map(({ href, label }) => (
               <a key={href} href={href} className="whitespace-nowrap hover:text-white">{label}</a>
             ))}
+            <ThemeButtons />
             <Link to="/login" className="ml-auto font-bold whitespace-nowrap text-white hover:text-indigo-200">
               Sign in
             </Link>
