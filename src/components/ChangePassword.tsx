@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { hasPassword, MIN_PASSWORD_LENGTH } from '../utils/auth'
-import { AuthField, Notice, PrimaryButton } from './auth'
+import { hasPassword, MIN_PASSWORD_LENGTH, validatePassword } from '../utils/auth'
+import { AuthField, Notice, PasswordRequirements, PrimaryButton } from './auth'
 
 export default function ChangePassword({ user }: { user: User }) {
   const [current, setCurrent] = useState('')
@@ -19,8 +19,8 @@ export default function ChangePassword({ user }: { user: User }) {
     setDone(null)
     if (!user.email) return setError('This account has no email address.')
     if (!current) return setError('Enter your current password.')
-    if (password.length < MIN_PASSWORD_LENGTH)
-      return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+    const passwordError = validatePassword(password)
+    if (passwordError) return setError(passwordError)
     if (password !== confirm) return setError('Passwords do not match.')
     if (password === current) return setError('Choose a password different from your current one.')
     setError(null)
@@ -70,7 +70,8 @@ export default function ChangePassword({ user }: { user: User }) {
       {withPassword ? (
         <form onSubmit={change} noValidate>
           <AuthField label="Current password" type="password" value={current} onChange={setCurrent} autoComplete="current-password" />
-          <AuthField label="New password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+          <AuthField label="New password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" aria-describedby="password-requirements" />
+          <PasswordRequirements password={password} />
           <AuthField label="Confirm new password" type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
           <PrimaryButton label="Change password" busy={busy} />
         </form>

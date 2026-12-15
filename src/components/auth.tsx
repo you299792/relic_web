@@ -1,8 +1,9 @@
 import { createContext, useContext, useId, useState, type InputHTMLAttributes, type ReactNode, useEffect } from 'react'
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Moon, Sun } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Circle, Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useThemeMode } from '../hooks/useThemeMode'
 import { supabase } from '../lib/supabase'
+import { getPasswordRequirements, MIN_PASSWORD_LENGTH } from '../utils/auth'
 import { Constellation, Shapes } from './landing/Visuals'
 
 /** The labels and buttons look different on these pages than on the Account page. */
@@ -130,6 +131,27 @@ export function AuthShell({ title, subtitle, hero, other, below, children }: Aut
         </p>
       </aside>
     </div>
+  )
+}
+
+export function PasswordRequirements({ password }: { password: string }) {
+  const checks = getPasswordRequirements(password)
+  const requirements = [
+    { key: 'length', valid: checks.length, label: `At least ${MIN_PASSWORD_LENGTH} characters` },
+    { key: 'uppercase', valid: checks.uppercase, label: 'One uppercase letter' },
+    { key: 'number', valid: checks.number, label: 'One number' },
+    { key: 'special', valid: checks.special, label: 'One special character' },
+  ]
+
+  return (
+    <ul id="password-requirements" aria-label="Password requirements" className="-mt-2 mb-4 space-y-1 text-xs">
+      {requirements.map(({ key, valid, label }) => (
+        <li key={key} className={`flex items-center gap-1.5 ${valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+          {valid ? <Check size={13} aria-hidden="true" /> : <Circle size={11} aria-hidden="true" />}
+          {label}
+        </li>
+      ))}
+    </ul>
   )
 }
 

@@ -153,6 +153,7 @@ In Supabase:
 3. Add the local and deployed callback URLs to the allowed redirect URLs.
 4. Set the confirmation and password-reset redirects to pages under this application.
 5. Enable the profile/account database trigger required by the app if it is not already installed.
+6. Configure Supabase Auth password strength for server-side enforcement. The strongest built-in policy also requires a lowercase letter; the web forms themselves require at least 8 characters, an uppercase letter, a number and a special character.
 
 The app uses PKCE flow and handles authentication links itself.
 

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AuthField, AuthShell, GoogleButton, Notice, PrimaryButton } from '../components/auth'
+import { AuthField, AuthShell, GoogleButton, Notice, PasswordRequirements, PrimaryButton } from '../components/auth'
 import { supabase } from '../lib/supabase'
-import { isValidEmail, MIN_PASSWORD_LENGTH } from '../utils/auth'
+import { isValidEmail, MIN_PASSWORD_LENGTH, validatePassword } from '../utils/auth'
 
 export default function Register() {
   const [name, setName] = useState('')
@@ -18,8 +18,8 @@ export default function Register() {
     setInfo(null)
     if (!name.trim()) return setError('Enter your name.')
     if (!isValidEmail(email)) return setError('Enter a valid email address.')
-    if (password.length < MIN_PASSWORD_LENGTH)
-      return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+    const passwordError = validatePassword(password)
+    if (passwordError) return setError(passwordError)
     if (password !== confirm) return setError('Passwords do not match.')
     setError(null)
     setBusy(true)
@@ -50,7 +50,8 @@ export default function Register() {
       <form onSubmit={submit} noValidate>
         <AuthField label="Enter your name" value={name} onChange={setName} placeholder="Name" autoComplete="name" />
         <AuthField label="Enter your email address" type="email" value={email} onChange={setEmail} placeholder="Email address" autoComplete="email" />
-        <AuthField label="Choose a password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+        <AuthField label="Choose a password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" aria-describedby="password-requirements" />
+        <PasswordRequirements password={password} />
         <AuthField label="Confirm your password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
         <PrimaryButton label="Create account" busy={busy} />
         <p className="mt-3 text-center text-xs text-slate-400">

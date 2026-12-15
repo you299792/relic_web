@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AuthField, AuthShell, Notice, PrimaryButton } from '../components/auth'
+import { AuthField, AuthShell, Notice, PasswordRequirements, PrimaryButton } from '../components/auth'
 import { sessionFromSearch } from '../lib/auth-link'
 import { supabase } from '../lib/supabase'
-import { MIN_PASSWORD_LENGTH } from '../utils/auth'
+import { MIN_PASSWORD_LENGTH, validatePassword } from '../utils/auth'
 
 export default function ResetPassword() {
   const { search } = useLocation()
@@ -21,8 +21,8 @@ export default function ResetPassword() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (password.length < MIN_PASSWORD_LENGTH)
-      return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+    const passwordError = validatePassword(password)
+    if (passwordError) return setError(passwordError)
     if (password !== confirm) return setError('Passwords do not match.')
     setError(null)
     setBusy(true)
@@ -53,7 +53,8 @@ export default function ResetPassword() {
         <>
           {error && <Notice tone="error">{error}</Notice>}
           <form onSubmit={submit} noValidate>
-            <AuthField label="New password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+            <AuthField label="New password" type="password" value={password} onChange={setPassword} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" aria-describedby="password-requirements" />
+            <PasswordRequirements password={password} />
             <AuthField label="Confirm your password" type="password" value={confirm} onChange={setConfirm} placeholder="Repeat your password" autoComplete="new-password" />
             <PrimaryButton label="Update password" busy={busy} />
           </form>
