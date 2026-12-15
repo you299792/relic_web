@@ -84,7 +84,7 @@ export function AuthShell({ title, subtitle, hero, other, below, children }: Aut
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-white transition group-hover:-translate-x-0.5">
                 <ArrowLeft size={15} />
               </span>
-              <span className="hidden sm:inline">Back to home</span>
+              <span className="hidden sm:inline">About</span>
             </Link>
           </div>
         </div>
