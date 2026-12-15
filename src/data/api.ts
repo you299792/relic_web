@@ -17,8 +17,8 @@ import {
   rowToLink,
   type ItemRow,
 } from '../services/sync-rows'
-import type { Collection, ItemCategory, ItemLink, RelicItem } from '../types/models'
-import { fileFields, fileItemType, toAttachments } from '../utils/attachments'
+import type { Attachment, Collection, ItemCategory, ItemLink, RelicItem } from '../types/models'
+import { fileFields, fileItemType, getAttachments, toAttachments } from '../utils/attachments'
 import { formatSavedAt } from '../utils/date'
 import { folderTreeIds } from '../utils/trash'
 import { deriveLinkMeta } from '../utils/url'
@@ -203,6 +203,51 @@ export async function updateItem(userId: string, id: string, changes: ItemChange
   if (changes.tags !== undefined) {
     // Cleaned the way the app cleans them: lowercase, without "#", no repeats
     await saveTags(userId, id, makeItemRow({ id }, changes.tags).tags)
+  }
+}
+
+/** Uploads newly added files, updates the item's attachment columns, and removes deleted files from storage. */
+export async function updateItemFiles(userId: string, item: RelicItem, kept: Attachment[], added: File[]) {
+  const newAttachments = toAttachments(
+    added.map((file) => ({ uri: '', name: file.name, size: file.size, mimeType: file.type || null })),
+  ).map((a) => ({ ...a, path: filePath(userId, item.id, a.id, a.name) }))
+
+  const uploaded: string[] = []
+  try {
+    for (const [index, file] of added.entries()) {
+      await uploadFile(newAttachments[index].path, file)
+      uploaded.push(newAttachments[index].path)
+    }
+    const next = [...kept, ...newAttachments]
+    const first = next[0]
+    const fields = fileFields(next)
+    const columns = {
+      type: fileItemType(first, !!(item.image || item.thumbnailPath)),
+      file_path: first?.path ?? null,
+      file_name: fields.fileName,
+      file_size: fields.fileSize,
+      mime_type: fields.mimeType,
+      attachments: next.map((a) => ({
+        id: a.id,
+        name: a.name,
+        size: a.size ?? null,
+        mime_type: a.mimeType ?? null,
+        path: a.path ?? null,
+      })),
+    }
+    check((await supabase.from('items').update(columns).eq('id', item.id)).error)
+
+    const keptPaths = new Set(next.map((a) => a.path).filter((p): p is string => !!p))
+    const removedPaths = getAttachments(item)
+      .map((a) => a.path)
+      .filter((p): p is string => !!p && !keptPaths.has(p))
+    if (item.filePath && !keptPaths.has(item.filePath) && !removedPaths.includes(item.filePath)) {
+      removedPaths.push(item.filePath)
+    }
+    await removeFiles([...new Set(removedPaths)])
+  } catch (err) {
+    await removeFiles(uploaded)
+    throw err
   }
 }
 

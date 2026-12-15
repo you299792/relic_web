@@ -3,7 +3,7 @@ import { FileText, Image as ImageIcon, ImagePlus, Link as LinkIcon, Paperclip, U
 import { Notice } from './auth'
 import { ItemCard } from './ItemGrid'
 import { useLibrary } from '../data/library'
-import type { RelicItem } from '../types/models'
+import type { Attachment, RelicItem } from '../types/models'
 import { activeCollections, isDeleted } from '../utils/trash'
 import { folderTree } from '../utils/folders'
 import { formatBytes, isTooLarge, MAX_ATTACHMENTS, MAX_FILE_BYTES } from '../utils/attachments'
@@ -19,7 +19,9 @@ export interface ItemValues {
   tags: string
   /** Empty for no folder. */
   collectionId: string
-  /** Picked files, only for a new file item. */
+  /** Existing cloud attachments when editing a file item. */
+  existingFiles?: Attachment[]
+  /** Picked files, for a new file item or newly added files when editing. */
   files?: File[]
   /** Optional thumbnail image, only for a new item. */
   thumbnail?: File | null
@@ -229,7 +231,8 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const suggestions = popularTags(items.filter((i) => !isDeleted(i)), 12)
     .filter((tag) => !tags.some((t) => t.toLowerCase() === tag.toLowerCase()))
     .slice(0, 8)
-  const picking = values.category === 'file' && chooseCategory
+  const picking = values.category === 'file'
+  const totalFiles = (values.existingFiles?.length ?? 0) + (values.files?.length ?? 0)
   const firstFile = values.files?.[0]
   const canPickThumbnail =
     !!chooseCategory &&
@@ -238,7 +241,7 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
       (values.category === 'file' && !!firstFile && !firstFile.type.startsWith('image/')))
   const site = values.category === 'link' ? toWebUrl(values.url) : null
 
-  const set = (field: Exclude<keyof ItemValues, 'files' | 'thumbnail'>) => (value: string) => {
+  const set = (field: Exclude<keyof ItemValues, 'files' | 'existingFiles' | 'thumbnail'>) => (value: string) => {
     setWarning(null)
     setError(null)
     setValues((v) => ({ ...v, [field]: value }))
@@ -261,8 +264,15 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
     })
   }
 
+  const removeExistingFile = (id: string) => {
+    setWarning(null)
+    setError(null)
+    setValues((v) => ({ ...v, existingFiles: v.existingFiles?.filter((f) => f.id !== id) }))
+  }
+
   const removeFile = (index: number) => {
     setWarning(null)
+    setError(null)
     setValues((v) => ({ ...v, files: v.files?.filter((_, i) => i !== index) }))
   }
 
@@ -275,8 +285,8 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const problem = (): string | null => {
     if (picking) {
       const files = values.files ?? []
-      if (files.length === 0) return 'Choose at least one file.'
-      if (files.length > MAX_ATTACHMENTS) return `An item can hold up to ${MAX_ATTACHMENTS} files.`
+      if (totalFiles === 0) return 'Choose at least one file.'
+      if (totalFiles > MAX_ATTACHMENTS) return `An item can hold up to ${MAX_ATTACHMENTS} files.`
       const big = files.find((f) => isTooLarge(f.size))
       if (big) return `“${big.name}” is larger than ${formatBytes(MAX_FILE_BYTES)}, which is the most a file can be.`
     }
@@ -372,9 +382,19 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
                   className="sr-only"
                 />
               </label>
-              {!!values.files?.length && (
+              {(!!values.existingFiles?.length || !!values.files?.length) && (
                 <ul className="mt-3 space-y-2">
-                  {values.files.map((file, i) => (
+                  {values.existingFiles?.map((file) => (
+                    <li key={file.id} className="flex items-center gap-3 rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm">
+                      <Paperclip size={15} className="shrink-0 text-emerald-500" />
+                      <span className="min-w-0 flex-1 truncate font-semibold text-slate-700 dark:text-slate-200">{file.name}</span>
+                      {!!file.size && <span className="shrink-0 text-xs text-slate-400">{formatBytes(file.size)}</span>}
+                      <button type="button" aria-label={`Remove ${file.name}`} onClick={() => removeExistingFile(file.id)} className="shrink-0 cursor-pointer text-slate-400 hover:text-red-500">
+                        <X size={16} />
+                      </button>
+                    </li>
+                  ))}
+                  {values.files?.map((file, i) => (
                     <li key={i} className="flex items-center gap-3 rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm">
                       <Paperclip size={15} className="shrink-0 text-emerald-500" />
                       <span className="min-w-0 flex-1 truncate font-semibold text-slate-700 dark:text-slate-200">{file.name}</span>

@@ -9,7 +9,7 @@ import Page from '../components/Page'
 import { useDialog } from '../components/Dialog'
 import Dropdown, { Divider, Entry, Panel } from '../components/Dropdown'
 import { useAuth } from '../context/AuthContext'
-import { setHidden, trashItem, updateItem, type ItemChanges } from '../data/api'
+import { setHidden, trashItem, updateItem, updateItemFiles, type ItemChanges } from '../data/api'
 import { useSignedUrl } from '../data/files'
 import { useLibrary } from '../data/library'
 import type { RelicItem } from '../types/models'
@@ -30,6 +30,8 @@ const toValues = (item: RelicItem): ItemValues => ({
   note: item.note ?? '',
   tags: item.tags.join(', '),
   collectionId: item.collectionId ?? '',
+  existingFiles: item.category === 'file' ? getAttachments(item) : undefined,
+  files: [],
 })
 
 function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
@@ -51,6 +53,12 @@ function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
       changes.url = url
     }
     await updateItem(user.id, item.id, changes)
+    const filesChanged =
+      values.category === 'file' &&
+      ((values.files?.length ?? 0) > 0 || (values.existingFiles?.length ?? 0) !== (before.existingFiles?.length ?? 0))
+    if (filesChanged) {
+      await updateItemFiles(user.id, item, values.existingFiles ?? [], values.files ?? [])
+    }
     await reload()
     onDone()
   }
