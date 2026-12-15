@@ -1,9 +1,11 @@
-import { FileText, Image, LayoutGrid, Link as LinkIcon, Newspaper, Search as SearchIcon, SearchX, X, type LucideIcon } from 'lucide-react'
+import { Clock, FileText, Image, LayoutGrid, Link as LinkIcon, Newspaper, Search as SearchIcon, SearchX, X, type LucideIcon } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import Discover from '../components/Discover'
 import Empty from '../components/Empty'
 import ItemGrid from '../components/ItemGrid'
+import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../data/library'
+import { useRecentSearches } from '../hooks/useRecentSearches'
 import { popularTags, searchItems, SEARCH_FILTERS, type SearchFilter } from '../utils/search'
 import { activeCollections, isDeleted } from '../utils/trash'
 
@@ -24,7 +26,9 @@ const TAG_TINTS = [
 ]
 
 export default function Search() {
+  const { user } = useAuth()
   const { items, collections, loading, error } = useLibrary()
+  const { recent, addRecent, clearRecent } = useRecentSearches(user?.id)
   // Kept in the address, so going back from an item returns to the same results
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
@@ -50,7 +54,14 @@ export default function Search() {
         <p className="mt-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
           Find anything in your archive, or something new on the web.
         </p>
-        <div className="mx-auto mt-6 flex max-w-2xl items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-5 shadow-lg shadow-indigo-500/10 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/20">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            addRecent(query)
+          }}
+          role="search"
+          className="mx-auto mt-6 flex max-w-2xl items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-5 shadow-lg shadow-indigo-500/10 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/20"
+        >
           <SearchIcon size={20} className="shrink-0 text-indigo-500" />
           <input
             type="search"
@@ -66,7 +77,7 @@ export default function Search() {
               <X size={18} />
             </button>
           )}
-        </div>
+        </form>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {SEARCH_FILTERS.map((option) => {
             const Icon = FILTER_ICONS[option]
@@ -106,36 +117,71 @@ export default function Search() {
             {query.trim() && <span className="font-medium text-slate-400"> for “{query.trim()}”</span>}
           </h2>
           {results.length > 0 ? (
-            <ItemGrid items={results} empty="" />
+            <div onClick={() => addRecent(query)}>
+              <ItemGrid items={results} empty="" />
+            </div>
           ) : (
             <Empty icon={SearchX}>Nothing in your archive matches. Try another word or filter.</Empty>
           )}
         </section>
       ) : (
-        tags.length > 0 && (
-          <section className="mt-8">
-            <h2 className="mb-3 font-bold text-slate-800 dark:text-slate-100">Browse by tag</h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
-              {tags.map((tag, index) => {
-                const count = live.filter((i) => i.tags.includes(tag)).length
-                return (
+        <>
+          {recent.length > 0 && (
+            <section className="mt-8">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+                  <Clock size={17} className="text-slate-400" /> Recent searches
+                </h2>
+                <button
+                  type="button"
+                  onClick={clearRecent}
+                  className="cursor-pointer text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {recent.map((term) => (
                   <button
-                    key={tag}
+                    key={term}
                     type="button"
-                    onClick={() => update(`#${tag}`, filter)}
-                    className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-left transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-lg"
+                    onClick={() => {
+                      addRecent(term)
+                      update(term, filter)
+                    }}
+                    className="cursor-pointer rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 transition hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400"
                   >
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${TAG_TINTS[index % TAG_TINTS.length]}`}>#</span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{tag}</span>
-                      <span className="block text-xs text-slate-400">{count} {count === 1 ? 'item' : 'items'}</span>
-                    </span>
+                    {term}
                   </button>
-                )
-              })}
-            </div>
-          </section>
-        )
+                ))}
+              </div>
+            </section>
+          )}
+          {tags.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 font-bold text-slate-800 dark:text-slate-100">Browse by tag</h2>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+                {tags.map((tag, index) => {
+                  const count = live.filter((i) => i.tags.includes(tag)).length
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => update(`#${tag}`, filter)}
+                      className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-left transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-lg"
+                    >
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${TAG_TINTS[index % TAG_TINTS.length]}`}>#</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{tag}</span>
+                        <span className="block text-xs text-slate-400">{count} {count === 1 ? 'item' : 'items'}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+        </>
       )}
       {!loading && !error && <Discover query={query} />}
     </>

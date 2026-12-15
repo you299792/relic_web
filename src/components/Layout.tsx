@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { LibraryProvider, useLibrary } from '../data/library'
+import { recordRecentSearch } from '../hooks/useRecentSearches'
 import Sidebar from './Sidebar'
 
 const box =
@@ -37,6 +39,7 @@ function FolderSearch({ folderId }: { folderId?: string }) {
 
 /** Search and "New item", on every page except Help, About, Privacy and Relations. */
 function TopBar() {
+  const { user } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -46,7 +49,9 @@ function TopBar() {
 
   const search = (e: FormEvent) => {
     e.preventDefault()
-    navigate(query.trim() ? `/search?q=${encodeURIComponent(query.trim())}` : '/search')
+    const trimmed = query.trim()
+    if (trimmed) recordRecentSearch(user?.id, trimmed)
+    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search')
     setQuery('')
   }
 
