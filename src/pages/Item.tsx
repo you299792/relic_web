@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext'
 import { setHidden, trashItem, updateItem, updateItemFiles, type ItemChanges } from '../data/api'
 import { useSignedUrl } from '../data/files'
 import { useLibrary } from '../data/library'
+import { checkDuplicateItem } from '../services/duplicate'
 import type { RelicItem } from '../types/models'
 import { getAttachments } from '../utils/attachments'
 import { activeCollections, isDeleted } from '../utils/trash'
@@ -36,9 +37,35 @@ const toValues = (item: RelicItem): ItemValues => ({
 
 function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
   const { user } = useAuth()
-  const { reload } = useLibrary()
+  const { items, reload } = useLibrary()
   // What the item was when editing began: only fields changed since then are written
   const [before] = useState(() => toValues(item))
+
+  const warn = (values: ItemValues) => {
+    const titleChanged = values.title.trim() !== before.title.trim()
+    const url = values.category === 'link' ? (toWebUrl(values.url) ?? values.url) : undefined
+    const urlChanged = values.category === 'link' && url !== item.url
+    const noteChanged = values.note.trim() !== before.note.trim()
+    const addedFiles = values.category === 'file' ? (values.files ?? []) : []
+    if (!titleChanged && !urlChanged && !noteChanged && addedFiles.length === 0) return null
+
+    const others = items.filter((i) => !isDeleted(i) && i.id !== item.id)
+    const base = {
+      category: values.category,
+      title: titleChanged ? values.title.trim() : '',
+      url: urlChanged ? url : undefined,
+      note: noteChanged ? values.note.trim() : undefined,
+    }
+    const candidates =
+      addedFiles.length > 0
+        ? addedFiles.map((f) => ({ ...base, fileName: f.name, fileSize: f.size }))
+        : [base]
+    for (const candidate of candidates) {
+      const result = checkDuplicateItem(candidate, others)
+      if (result.isDuplicate) return result.reason ?? 'This looks like something you already saved.'
+    }
+    return null
+  }
 
   const save = async (values: ItemValues) => {
     if (!user) return
@@ -66,7 +93,7 @@ function Editor({ item, onDone }: { item: RelicItem; onDone: () => void }) {
   return (
     <div className="mx-auto max-w-5xl">
       <Page title="Edit item" subtitle={item.title}>
-        <ItemForm initial={before} submitLabel="Save changes" onSubmit={save} onCancel={onDone} />
+        <ItemForm initial={before} submitLabel="Save changes" warn={warn} onSubmit={save} onCancel={onDone} />
       </Page>
     </div>
   )
