@@ -112,20 +112,20 @@ export function AuthShell({ title, subtitle, hero, other, below, children }: Aut
       </main>
 
       {/* Stays in view while a long form scrolls */}
-      <aside className="sticky top-0 hidden h-screen min-h-[40rem] flex-col items-center justify-center overflow-hidden bg-indigo-950 px-4 lg:flex">
-        <div aria-hidden="true" className="absolute top-1/2 -left-44 h-80 w-80 rounded-full border-[44px] border-indigo-600/60" />
-        <div aria-hidden="true" className="absolute -top-40 -right-32 h-96 w-96 rounded-full bg-violet-600/30 blur-3xl" />
-        <Shapes className="text-white/15" />
+      <aside className="sticky top-0 hidden h-screen min-h-[40rem] flex-col items-center justify-center overflow-hidden border-l border-indigo-100 bg-indigo-50 px-4 lg:flex dark:border-white/5 dark:bg-indigo-950">
+        <div aria-hidden="true" className="absolute top-1/2 -left-44 h-80 w-80 rounded-full border-[44px] border-indigo-300/70 dark:border-indigo-600/60" />
+        <div aria-hidden="true" className="absolute -top-40 -right-32 h-96 w-96 rounded-full bg-violet-300/40 blur-3xl dark:bg-violet-600/30" />
+        <Shapes className="text-indigo-400/25 dark:text-white/15" />
         <div className="relative w-full">
-          <Constellation />
+          <Constellation adaptive />
         </div>
-        <p className="relative mt-6 text-center text-3xl tracking-tight text-white">
+        <p className="relative mt-6 text-center text-3xl tracking-tight text-indigo-950 dark:text-white">
           <span className="font-extrabold">Save it once.</span>{' '}
           <span className="font-light">
             Find it again<span className="text-indigo-400">.</span>
           </span>
         </p>
-        <p className="relative mt-3 max-w-sm text-center text-sm leading-relaxed text-indigo-200">
+        <p className="relative mt-3 max-w-sm text-center text-sm leading-relaxed text-slate-600 dark:text-indigo-200">
           Links, notes and files in one archive, sorted your way and ready on your phone.
         </p>
       </aside>
