@@ -7,8 +7,20 @@ const SIGNED_SECONDS = 3600
 
 const safeName = (name: string) => name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80) || 'file'
 
+const thumbExt = (file: File) => {
+  const fromName = /\.(jpe?g|png|webp|gif|heic|avif)$/i.exec(file.name)?.[0].toLowerCase()
+  if (fromName) return fromName
+  if (file.type === 'image/png') return '.png'
+  if (file.type === 'image/webp') return '.webp'
+  if (file.type === 'image/gif') return '.gif'
+  return '.jpg'
+}
+
 export const filePath = (userId: string, itemId: string, fileId: string, name: string) =>
   `${userId}/${itemId}/${fileId}-${safeName(name)}`
+
+export const thumbnailPath = (userId: string, itemId: string, file: File) =>
+  `${userId}/${itemId}/thumb${thumbExt(file)}`
 
 export async function uploadFile(path: string, file: File) {
   const contentType = file.type || 'application/octet-stream'

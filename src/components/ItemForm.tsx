@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
-import { FileText, Link as LinkIcon, Paperclip, UploadCloud, X, type LucideIcon } from 'lucide-react'
+import { FileText, Image as ImageIcon, ImagePlus, Link as LinkIcon, Paperclip, UploadCloud, X, type LucideIcon } from 'lucide-react'
 import { Notice } from './auth'
 import { ItemCard } from './ItemGrid'
 import { useLibrary } from '../data/library'
@@ -21,6 +21,8 @@ export interface ItemValues {
   collectionId: string
   /** Picked files, only for a new file item. */
   files?: File[]
+  /** Optional thumbnail image, only for a new item. */
+  thumbnail?: File | null
 }
 
 export const parseTags = (text: string) => text.split(/[,\s]+/).filter(Boolean)
@@ -49,7 +51,10 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 /** How a picked item will look on Home. */
 function Preview({ values }: { values: ItemValues }) {
   const first = values.files?.[0]
-  const picture = values.category === 'file' && first?.type.startsWith('image/') ? first : null
+  const picture =
+    values.category === 'file' && first?.type.startsWith('image/')
+      ? first
+      : values.thumbnail ?? null
   const [image, setImage] = useState<string | null>(null)
   useEffect(() => {
     if (!picture) return
@@ -90,6 +95,117 @@ function Preview({ values }: { values: ItemValues }) {
   )
 }
 
+function ThumbnailField({
+  file,
+  hint,
+  onChange,
+}: {
+  file: File | null | undefined
+  hint: string
+  onChange: (file: File | null) => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const [preview, setPreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!file) return
+    const address = URL.createObjectURL(file)
+    setPreview(address)
+    return () => {
+      URL.revokeObjectURL(address)
+      setPreview(null)
+    }
+  }, [file])
+
+  const pick = (picked?: File | null) => {
+    if (!picked) return
+    onChange(picked)
+  }
+
+  const drop = (e: DragEvent) => {
+    e.preventDefault()
+    setDragging(false)
+    const dropped = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/'))
+    if (dropped) pick(dropped)
+  }
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="block text-[11px] font-extrabold tracking-widest uppercase text-slate-500 dark:text-slate-400">
+          Thumbnail (optional)
+        </span>
+        {file && (
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="cursor-pointer text-xs font-bold text-red-500 hover:text-red-600"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+
+      {file && preview ? (
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-950">
+          <img src={preview} alt="" className="h-44 w-full object-cover" />
+          <button
+            type="button"
+            aria-label="Remove thumbnail"
+            onClick={() => onChange(null)}
+            className="absolute top-2.5 right-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-slate-950/75 text-white hover:bg-red-600"
+          >
+            <X size={14} />
+          </button>
+          <label className="absolute right-2.5 bottom-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-950/75 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-600">
+            <ImageIcon size={13} /> Change
+            <input
+              type="file"
+              accept="image/*"
+              aria-label="Change thumbnail"
+              onChange={(e) => {
+                pick(e.target.files?.[0])
+                e.target.value = ''
+              }}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      ) : (
+        <label
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={drop}
+          className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-5 py-6 text-center focus-within:border-indigo-500 ${
+            dragging ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-indigo-500'
+          }`}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
+            <ImagePlus size={18} />
+          </span>
+          <span className="pointer-events-none text-sm font-bold text-slate-700 dark:text-slate-200">
+            Click or drop an image
+          </span>
+          <span className="pointer-events-none text-xs text-slate-400">{hint}</span>
+          <input
+            type="file"
+            accept="image/*"
+            aria-label="Thumbnail image"
+            onChange={(e) => {
+              pick(e.target.files?.[0])
+              e.target.value = ''
+            }}
+            className="sr-only"
+          />
+        </label>
+      )}
+    </div>
+  )
+}
+
 interface ItemFormProps {
   initial: ItemValues
   /** Lets a new item switch between a link, a note and files, and previews it. */
@@ -114,12 +230,24 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
     .filter((tag) => !tags.some((t) => t.toLowerCase() === tag.toLowerCase()))
     .slice(0, 8)
   const picking = values.category === 'file' && chooseCategory
+  const firstFile = values.files?.[0]
+  const canPickThumbnail =
+    !!chooseCategory &&
+    (values.category === 'link' ||
+      values.category === 'note' ||
+      (values.category === 'file' && !!firstFile && !firstFile.type.startsWith('image/')))
   const site = values.category === 'link' ? toWebUrl(values.url) : null
 
-  const set = (field: Exclude<keyof ItemValues, 'files'>) => (value: string) => {
+  const set = (field: Exclude<keyof ItemValues, 'files' | 'thumbnail'>) => (value: string) => {
     setWarning(null)
     setError(null)
     setValues((v) => ({ ...v, [field]: value }))
+  }
+
+  const setThumbnail = (thumbnail: File | null) => {
+    setWarning(null)
+    setError(null)
+    setValues((v) => ({ ...v, thumbnail }))
   }
 
   const addFiles = (added: File[]) => {
@@ -151,6 +279,10 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
       if (files.length > MAX_ATTACHMENTS) return `An item can hold up to ${MAX_ATTACHMENTS} files.`
       const big = files.find((f) => isTooLarge(f.size))
       if (big) return `“${big.name}” is larger than ${formatBytes(MAX_FILE_BYTES)}, which is the most a file can be.`
+    }
+    if (values.thumbnail) {
+      if (!values.thumbnail.type.startsWith('image/')) return 'Choose an image file for the thumbnail.'
+      if (isTooLarge(values.thumbnail.size)) return `The thumbnail is larger than ${formatBytes(MAX_FILE_BYTES)}, which is the most a file can be.`
     }
     if (values.category === 'link' && !values.url.trim()) return 'Enter the link’s address.'
     if (values.category === 'note' && !values.note.trim()) return 'Write something in the note.'
@@ -282,6 +414,19 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
               className={`${control} leading-relaxed`}
             />
           </Field>
+          {canPickThumbnail && (
+            <ThumbnailField
+              file={values.thumbnail}
+              onChange={setThumbnail}
+              hint={
+                values.category === 'link'
+                  ? 'Add a preview image for this web link'
+                  : values.category === 'note'
+                    ? 'Attach an image thumbnail to this note'
+                    : 'Add a cover image for this file'
+              }
+            />
+          )}
         </div>
 
         <div className="space-y-5">

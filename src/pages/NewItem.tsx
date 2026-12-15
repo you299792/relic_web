@@ -40,14 +40,19 @@ export default function NewItem() {
       collectionId: values.collectionId || null,
     }
     if (values.category === 'file') {
-      const fileId = await createFileItem(user.id, { ...shared, files: values.files ?? [] })
+      const fileId = await createFileItem(user.id, { ...shared, files: values.files ?? [], thumbnail: values.thumbnail ?? null })
       await reload()
       navigate(`/items/${fileId}`, { replace: true })
       return
     }
     const url = values.category === 'link' ? toWebUrl(values.url) : null
     if (values.category === 'link' && !url) throw new Error('Enter a valid link, like https://example.com.')
-    const id = await createItem(user.id, { ...shared, category: values.category, url: url ?? undefined })
+    const id = await createItem(user.id, {
+      ...shared,
+      category: values.category,
+      url: url ?? undefined,
+      thumbnail: values.thumbnail ?? null,
+    })
     await reload()
     navigate(`/items/${id}`, { replace: true })
   }

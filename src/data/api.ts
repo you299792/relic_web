@@ -4,7 +4,7 @@
  */
 import type { SavedPositions } from '../hooks/useGraphPositions'
 import { supabase } from '../lib/supabase'
-import { filePath, removeFiles, uploadFile } from './files'
+import { filePath, removeFiles, thumbnailPath, uploadFile } from './files'
 import {
   collectionToRow,
   itemToRow,
@@ -141,19 +141,22 @@ export interface NewItem {
   /** The site's name and picture, when saving an article from Discover. */
   source?: string
   image?: string | null
+  /** Optional picked thumbnail image, uploaded to cloud storage. */
+  thumbnail?: File | null
 }
 
 /** The row for a new link or note. Files are added with their upload. */
-function newItemRow(input: NewItem): ItemRow {
+function newItemRow(input: NewItem, id = uuid(), thumbPath: string | null = null): ItemRow {
   const meta = input.category === 'link' && input.url ? deriveLinkMeta(input.url) : null
   return itemToRow({
-    id: uuid(),
+    id,
     category: input.category,
     type: meta?.type ?? input.category,
     title: input.title,
     // The same defaults the app gives a new item
     source: input.source ?? meta?.source ?? (input.category === 'note' ? 'Quick Note' : 'Web'),
     image: input.image,
+    thumbnailPath: thumbPath,
     url: input.url,
     note: input.note,
     tags: input.tags?.length ? input.tags : [input.category],
@@ -164,10 +167,21 @@ function newItemRow(input: NewItem): ItemRow {
 }
 
 export async function createItem(userId: string, input: NewItem): Promise<string> {
-  const { tags, ...row } = newItemRow(input)
-  check((await supabase.from('items').insert({ ...row, user_id: userId })).error)
-  await saveTags(userId, row.id, tags)
-  return row.id
+  const id = uuid()
+  let thumbPath: string | null = null
+  if (input.thumbnail) {
+    thumbPath = thumbnailPath(userId, id, input.thumbnail)
+    await uploadFile(thumbPath, input.thumbnail)
+  }
+  try {
+    const { tags, ...row } = newItemRow(input, id, thumbPath)
+    check((await supabase.from('items').insert({ ...row, user_id: userId })).error)
+    await saveTags(userId, row.id, tags)
+    return row.id
+  } catch (err) {
+    if (thumbPath) await removeFiles([thumbPath])
+    throw err
+  }
 }
 
 export interface ItemChanges {
@@ -270,6 +284,7 @@ export interface NewFileItem {
   tags?: string[]
   collectionId?: string | null
   files: File[]
+  thumbnail?: File | null
 }
 
 /** Uploads the files first, so an item never points at a file that isn't there. */
@@ -284,15 +299,22 @@ export async function createFileItem(userId: string, input: NewFileItem): Promis
       await uploadFile(attachments[index].path, file)
       uploaded.push(attachments[index].path)
     }
+    let thumbPath: string | null = null
+    if (input.thumbnail && !attachments[0]?.mimeType?.startsWith('image/')) {
+      thumbPath = thumbnailPath(userId, id, input.thumbnail)
+      await uploadFile(thumbPath, input.thumbnail)
+      uploaded.push(thumbPath)
+    }
     const { tags, ...row } = itemToRow({
       ...fileFields(attachments),
       id,
       category: 'file',
-      type: fileItemType(attachments[0], false),
+      type: fileItemType(attachments[0], !!thumbPath),
       title: input.title,
       source: 'Local File',
       note: input.note,
       filePath: attachments[0].path,
+      thumbnailPath: thumbPath,
       tags: input.tags?.length ? input.tags : ['file'],
       collectionId: input.collectionId,
       createdAt: new Date().toISOString(),
