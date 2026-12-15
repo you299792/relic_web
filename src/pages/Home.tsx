@@ -126,7 +126,7 @@ export default function Home() {
             </div>
 
             {hasSide && (
-              <aside className="space-y-4 lg:w-60 lg:shrink-0">
+              <aside className="space-y-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:w-60 lg:shrink-0 lg:overflow-y-auto">
                 {folders.length > 0 && (
                   <Panel title="Folders">
                     {folders.slice(0, 8).map((folder) => (
