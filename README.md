@@ -8,13 +8,17 @@ The website is built for people who want bookmarks, ideas and documents in one p
 
 ### Landing page
 
-![Relic landing page](docs/landing.png)
+![Relic landing page in dark mode](docs/screenshots/landing-dark.png)
 
-### Authentication
+### Sign in
 
-![Relic sign-in page](docs/auth.png)
+![Relic sign-in page in dark mode](docs/screenshots/sign-in-dark.png)
 
-The screenshots show the real interface. Signed-in dashboard screenshots require data from a connected Supabase account.
+### Sign up
+
+![Relic sign-up page in dark mode](docs/screenshots/sign-up-dark.png)
+
+These screenshots show the real interface in dark mode. Signed-in dashboard screenshots require data from a connected Supabase account.
 
 ## Features
 
