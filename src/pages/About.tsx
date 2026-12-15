@@ -8,8 +8,9 @@ import { activeCollections, isDeleted, RETENTION_DAYS } from '../utils/trash'
 const panel = 'rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
 const lift = 'transition hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-500/10'
 const heading = 'mt-12 mb-4 text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50'
-// Deep and muted, so the large bands don’t glare
-const band = 'border border-white/10 bg-linear-to-br from-slate-800 via-indigo-950 to-slate-900 text-white'
+// Light and soft in light mode; deep and muted in dark mode
+const band =
+  'border border-indigo-200/80 bg-linear-to-br from-indigo-50 via-white to-violet-50 text-slate-900 dark:border-white/10 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900 dark:text-white'
 
 // The phone app's About screen, reworded where the website works differently
 const FEATURES: { icon: LucideIcon; color: string; title: string; text: string }[] = [
@@ -41,19 +42,19 @@ export default function About() {
   return (
     <div className="mx-auto max-w-6xl">
       <section className={`relative grid items-center gap-4 overflow-hidden rounded-[2rem] p-7 sm:p-10 xl:grid-cols-2 ${band}`}>
-        <Shapes className="text-white/15" />
+        <Shapes className="text-indigo-400/25 dark:text-white/15" />
         <div className="relative">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-white/70">About Relic</p>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-indigo-600 dark:text-white/70">About Relic</p>
           <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
             A personal archive for the things worth keeping.
           </h1>
-          <p className="mt-5 max-w-md text-[15px] leading-7 text-white/85">
+          <p className="mt-5 max-w-md text-[15px] leading-7 text-slate-600 dark:text-white/85">
             Save what you find, from a link you read to a photo you took, and find it again whenever you need it.
           </p>
         </div>
         {/* On phones the drawing borrows the padding, so its cards aren’t cut off */}
         <div className="min-w-0 opacity-90 max-sm:-mx-7">
-          <Constellation />
+          <Constellation adaptive />
         </div>
       </section>
 
@@ -105,9 +106,9 @@ export default function About() {
       </ol>
 
       <section className={`relative mt-12 flex flex-col items-center overflow-hidden rounded-[2rem] px-6 py-10 text-center ${band}`}>
-        <Shapes className="text-white/15" />
+        <Shapes className="text-indigo-400/25 dark:text-white/15" />
         <h2 className="relative text-2xl font-extrabold tracking-tight">Found something worth keeping?</h2>
-        <Link to="/items/new" className="relative mt-5 inline-flex items-center gap-2 rounded-2xl bg-white px-6 py-3 text-sm font-bold text-indigo-700 shadow-xl hover:bg-indigo-50">
+        <Link to="/items/new" className="relative mt-5 inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-xl hover:bg-indigo-700 dark:bg-white dark:text-indigo-700 dark:hover:bg-indigo-50">
           <Plus size={16} /> Save it to Relic
         </Link>
       </section>

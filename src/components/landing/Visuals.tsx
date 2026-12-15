@@ -47,18 +47,37 @@ function Stage({ children }: { children: ReactNode }) {
 }
 
 /** Saved things circling one archive, joined by moving lines. */
-export function Constellation() {
+export function Constellation({ adaptive = false }: { adaptive?: boolean }) {
   const float = 'absolute motion-safe:animate-float'
   return (
     <Stage>
-      <div className="absolute top-1/2 left-1/2 h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10" />
-      <div className="absolute top-1/2 left-1/2 h-[17rem] w-[17rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/15 bg-white/5" />
-      <svg viewBox="0 0 480 448" className="absolute inset-0 h-full w-full" fill="none" stroke="white" strokeOpacity="0.45" strokeWidth="2" strokeDasharray="3 9" strokeLinecap="round">
+      <div
+        className={`absolute top-1/2 left-1/2 h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full border ${
+          adaptive ? 'border-indigo-300/45 dark:border-white/10' : 'border-white/10'
+        }`}
+      />
+      <div
+        className={`absolute top-1/2 left-1/2 h-[17rem] w-[17rem] -translate-x-1/2 -translate-y-1/2 rounded-full border ${
+          adaptive ? 'border-indigo-300/55 bg-indigo-500/5 dark:border-white/15 dark:bg-white/5' : 'border-white/15 bg-white/5'
+        }`}
+      />
+      <svg
+        viewBox="0 0 480 448"
+        className={`absolute inset-0 h-full w-full ${adaptive ? 'stroke-indigo-400/65 dark:stroke-white/45' : 'stroke-white/45'}`}
+        fill="none"
+        strokeWidth="2"
+        strokeDasharray="3 9"
+        strokeLinecap="round"
+      >
         {['M240 224 95 80', 'M240 224 385 95', 'M240 224 90 330', 'M240 224 375 345', 'M95 80 385 95'].map((d) => (
           <path key={d} d={d} className="motion-safe:animate-flow" />
         ))}
       </svg>
-      <div className="absolute top-1/2 left-1/2 flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[2rem] bg-white shadow-2xl shadow-indigo-500/60 ring-8 ring-white/15">
+      <div
+        className={`absolute top-1/2 left-1/2 flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[2rem] bg-white shadow-2xl ring-8 ${
+          adaptive ? 'shadow-indigo-500/25 ring-indigo-500/15 dark:shadow-indigo-500/60 dark:ring-white/15' : 'shadow-indigo-500/60 ring-white/15'
+        }`}
+      >
         <img src="/relic-logo.png" alt="" className="h-16 w-16 object-contain" />
       </div>
 
