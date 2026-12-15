@@ -225,6 +225,7 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const [warning, setWarning] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [titleEdited, setTitleEdited] = useState(() => !!initial.title.trim())
   const { items, collections } = useLibrary()
   const folders = folderTree(activeCollections(collections))
   const tags = parseTags(values.tags)
@@ -244,7 +245,19 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
   const set = (field: Exclude<keyof ItemValues, 'files' | 'existingFiles' | 'thumbnail'>) => (value: string) => {
     setWarning(null)
     setError(null)
-    setValues((v) => ({ ...v, [field]: value }))
+    setValues((v) => {
+      const next = { ...v, [field]: value }
+      if (chooseCategory && !titleEdited) {
+        if (field === 'url' && v.category === 'link' && value.includes('.')) {
+          const clean = value.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0]
+          if (clean.length > 2) next.title = clean.charAt(0).toUpperCase() + clean.slice(1)
+        } else if (field === 'note' && v.category === 'note') {
+          const firstLine = value.trim().split('\n')[0]?.slice(0, 40) ?? ''
+          if (firstLine) next.title = firstLine
+        }
+      }
+      return next
+    })
   }
 
   const setThumbnail = (thumbnail: File | null) => {
@@ -423,7 +436,15 @@ export default function ItemForm({ initial, chooseCategory, submitLabel, warn, o
             </div>
           )}
           <Field label="Title">
-            <input value={values.title} onChange={(e) => set('title')(e.target.value)} placeholder="Title" className={`${control} text-lg font-bold`} />
+            <input
+              value={values.title}
+              onChange={(e) => {
+                setTitleEdited(true)
+                set('title')(e.target.value)
+              }}
+              placeholder="Title"
+              className={`${control} text-lg font-bold`}
+            />
           </Field>
           <Field label={values.category === 'note' ? 'Note' : 'Notes (optional)'}>
             <textarea
