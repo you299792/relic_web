@@ -54,7 +54,7 @@ function TopBar() {
   if (['/help', '/about', '/privacy', '/relations'].includes(pathname)) return null
 
   return (
-    <div className="mb-8 flex justify-end gap-3 md:sticky md:top-0 md:z-10 md:-mx-8 md:-mt-6 md:mb-6 md:bg-slate-50/90 md:px-8 md:pt-6 md:pb-4 md:backdrop-blur-md md:dark:bg-slate-950/90">
+    <div className="mb-8 flex justify-end gap-3 md:sticky md:top-0 md:z-30 md:-mx-8 md:-mt-6 md:mb-6 md:bg-slate-50/95 md:px-8 md:pt-6 md:pb-4 md:backdrop-blur-md md:dark:bg-slate-950/95">
       {folderPage ? (
         // Starts afresh in each folder
         <FolderSearch key={pathname} folderId={folder} />
