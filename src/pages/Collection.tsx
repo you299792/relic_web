@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Folder as FolderIcon, ListPlus, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Folder as FolderIcon, ListPlus, Pencil, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AddToFolder from '../components/AddToFolder'
 import Empty from '../components/Empty'
@@ -103,8 +103,13 @@ export default function Collection() {
         className="mb-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7"
         style={{ backgroundImage: `linear-gradient(135deg, ${folder.color}40, ${folder.color}08 70%)` }}
       >
-        <nav aria-label="Folder path" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-500 dark:text-slate-400">
-          <Link to="/collections" className="hover:text-indigo-500">Collections</Link>
+        <nav aria-label="Folder path" className="mb-4 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-500 dark:text-slate-400">
+          <Link
+            to="/collections"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 hover:border-indigo-500 hover:text-indigo-500"
+          >
+            <ArrowLeft size={15} /> Back to collections
+          </Link>
           {folderPath(active, id).slice(0, -1).map((parent) => (
             <span key={parent.id} className="inline-flex items-center gap-1.5">
               <ChevronRight size={14} />
