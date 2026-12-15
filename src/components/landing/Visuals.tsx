@@ -203,19 +203,29 @@ const NODES = [
 const EDGES = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5], [4, 5], [2, 3]]
 
 /** The Relations map, enlarged. */
-export function RelationMap() {
+export function RelationMap({ adaptive = false }: { adaptive?: boolean }) {
   return (
     <Stage>
       <svg viewBox="0 0 480 448" className="h-full w-full">
         {EDGES.map(([a, b]) => (
-          <line key={`${a}-${b}`} x1={NODES[a].x} y1={NODES[a].y} x2={NODES[b].x} y2={NODES[b].y} stroke="#f472b6" strokeOpacity="0.6" strokeWidth="2" strokeDasharray="3 9" strokeLinecap="round" className="motion-safe:animate-flow" />
+          <line
+            key={`${a}-${b}`}
+            x1={NODES[a].x}
+            y1={NODES[a].y}
+            x2={NODES[b].x}
+            y2={NODES[b].y}
+            strokeWidth="2"
+            strokeDasharray="3 9"
+            strokeLinecap="round"
+            className={`motion-safe:animate-flow ${adaptive ? 'stroke-violet-300 opacity-90 dark:stroke-pink-300 dark:opacity-60' : 'stroke-pink-300 opacity-60'}`}
+          />
         ))}
         {NODES.map(({ x, y, icon: Icon, color, label, r }) => (
           <g key={label} transform={`translate(${x} ${y})`}>
             <circle r={r + 12} fill={color} opacity="0.22" />
             <circle r={r} fill={color} />
             <Icon x={-r / 2} y={-r / 2} size={r} color="white" />
-            <text y={r + 28} textAnchor="middle" fontSize="13" fontWeight="700" fill="white">{label}</text>
+            <text y={r + 28} textAnchor="middle" fontSize="13" fontWeight="700" className={adaptive ? 'fill-slate-600 dark:fill-white' : 'fill-white'}>{label}</text>
           </g>
         ))}
       </svg>

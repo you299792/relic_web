@@ -160,25 +160,25 @@ export default function Landing() {
           </div>
         </div>
 
-        <div className="relative flex flex-col overflow-hidden bg-indigo-950 px-6 pt-6 pb-20 lg:px-4">
+        <div className="relative flex flex-col overflow-hidden bg-indigo-50 px-6 pt-6 pb-20 dark:bg-indigo-950 lg:px-4">
           {/* Large rings, cut off by the edges */}
-          <div aria-hidden="true" className="absolute top-1/2 -left-44 h-80 w-80 rounded-full border-[44px] border-indigo-600/60" />
-          <div aria-hidden="true" className="absolute -top-40 -right-32 h-96 w-96 rounded-full bg-violet-600/30 blur-3xl" />
-          <Shapes className="text-white/15" />
-          <nav aria-label="Front page" className="relative hidden items-center gap-5 pl-4 text-sm font-semibold text-indigo-100 lg:flex lg:pr-2">
+          <div aria-hidden="true" className="absolute top-1/2 -left-44 h-80 w-80 rounded-full border-[44px] border-indigo-300/70 dark:border-indigo-600/60" />
+          <div aria-hidden="true" className="absolute -top-40 -right-32 h-96 w-96 rounded-full bg-violet-300/40 blur-3xl dark:bg-violet-600/30" />
+          <Shapes className="text-indigo-400/25 dark:text-white/15" />
+          <nav aria-label="Front page" className="relative hidden items-center gap-5 pl-4 text-sm font-semibold text-indigo-700 lg:flex lg:pr-2 dark:text-indigo-100">
             {SECTIONS.map(({ href, label }) => (
-              <a key={href} href={href} className="whitespace-nowrap hover:text-white">{label}</a>
+              <a key={href} href={href} className="whitespace-nowrap hover:text-indigo-950 dark:hover:text-white">{label}</a>
             ))}
             <ThemeButtons />
-            <Link to="/login" className="ml-auto font-bold whitespace-nowrap text-white hover:text-indigo-200">
+            <Link to="/login" className="ml-auto font-bold whitespace-nowrap text-indigo-950 hover:text-indigo-700 dark:text-white dark:hover:text-indigo-200">
               Sign in
             </Link>
-            <Link to="/register" className="rounded-full bg-indigo-500 px-5 py-2.5 font-bold whitespace-nowrap text-white hover:bg-indigo-400">
+            <Link to="/register" className="rounded-full bg-indigo-600 px-5 py-2.5 font-bold whitespace-nowrap text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400">
               Register
             </Link>
           </nav>
           <div className="relative flex flex-1 items-center">
-            <Constellation />
+            <Constellation adaptive />
           </div>
         </div>
       </header>
@@ -248,19 +248,19 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="relations" className="relative overflow-hidden bg-indigo-950 py-24">
-          <div aria-hidden="true" className="absolute -right-40 -bottom-40 h-96 w-96 rounded-full border-[52px] border-indigo-600/50" />
-          <Shapes className="text-white/15" />
+        <section id="relations" className="relative overflow-hidden border-y border-indigo-100 bg-indigo-50 py-24 dark:border-white/5 dark:bg-indigo-950">
+          <div aria-hidden="true" className="absolute -right-40 -bottom-40 h-96 w-96 rounded-full border-[52px] border-indigo-300/50 dark:border-indigo-600/50" />
+          <Shapes className="text-indigo-400/25 dark:text-white/15" />
           <div className={split}>
             <div className="max-w-md">
-              <Heading light eyebrow="Relations">See how your ideas connect</Heading>
-              <p className="mt-4 leading-relaxed text-indigo-200">
+              <Heading eyebrow="Relations">See how your ideas connect</Heading>
+              <p className="mt-4 leading-relaxed text-slate-600 dark:text-indigo-200">
                 A folder says where something is. A relation says what it has to do with something else. Link the article to your note,
                 the note to the survey, and the shape of your thinking appears.
               </p>
-              <Ticks light items={['Point at an item to light up its links', 'Search the map and filter by type', 'Drag things where you want them, and they stay']} />
+              <Ticks items={['Point at an item to light up its links', 'Search the map and filter by type', 'Drag things where you want them, and they stay']} />
             </div>
-            <RelationMap />
+            <RelationMap adaptive />
           </div>
         </section>
 
