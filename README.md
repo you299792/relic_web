@@ -312,7 +312,7 @@ Runs Oxlint across the application.
 npm run build
 ```
 
-Runs the TypeScript project build and then Vite. A local native TypeScript executable issue can currently prevent `tsc -b` from completing on some Windows installations. `npx vite build` can still create the application bundle for UI validation.
+Runs the TypeScript project build and then Vite. If Windows reports that the TypeScript executable is missing, see Troubleshooting below to reinstall its platform package.
 
 ### Preview
 
@@ -465,14 +465,16 @@ Check:
 
 ### TypeScript build fails
 
-Check the installed TypeScript native package:
+If the Windows TypeScript package is installed but its executable is missing, remove only that package folder and reinstall dependencies:
 
 ```powershell
+Remove-Item -Recurse -Force node_modules\@typescript\typescript-win32-x64
 npm install
 node -p "require('./node_modules/typescript/package.json').version"
+npm run build
 ```
 
-On Windows, a missing `@typescript/typescript-win32-x64` executable should be repaired or reinstalled before using `npm run build`.
+This forces npm to extract a fresh copy of `@typescript/typescript-win32-x64`.
 
 ### Direct route returns 404 in deployment
 
