@@ -28,7 +28,10 @@ function FolderSearch({ folderId }: { folderId?: string }) {
 
   const change = (value: string) => {
     setText(value)
-    setParams(value.trim() ? { q: value } : {}, { replace: true })
+    const next = new URLSearchParams(params)
+    if (value.trim()) next.set('q', value)
+    else next.delete('q')
+    setParams(next, { replace: true })
   }
 
   return (

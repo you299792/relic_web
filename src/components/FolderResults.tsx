@@ -1,10 +1,11 @@
 import { Folder, SearchX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useLibrary } from '../data/library'
-import { folderPath } from '../utils/folders'
+import { folderPath, sortFolders, type FolderSortKey } from '../utils/folders'
 import { searchItems, searchTerms } from '../utils/search'
 import { activeCollections, folderTreeIds } from '../utils/trash'
 import { isShown } from '../utils/hidden'
+import { matchesItemFilter, type ItemFilterKey } from '../utils/itemFilters'
 import Empty from './Empty'
 import ItemGrid, { type Layout } from './ItemGrid'
 
@@ -14,15 +15,17 @@ const heading = 'mb-3 text-sm font-bold text-slate-900 dark:text-slate-50'
  * What a search on the folder pages finds: folders, and items that are in one.
  * With `within`, only that folder's subfolders and items, at any depth.
  */
-export default function FolderResults({ query, within, layout }: { query: string; within?: string; layout: Layout }) {
+export default function FolderResults({ query, within, layout, filter = null, folderSort = 'name-asc' }: { query: string; within?: string; layout: Layout; filter?: ItemFilterKey; folderSort?: FolderSortKey }) {
   const { collections, items } = useLibrary()
   const active = activeCollections(collections)
   const scope = new Set(within ? folderTreeIds(active, within) : active.map((f) => f.id))
   const terms = searchTerms(query)
 
-  const folders = active
-    .filter((f) => f.id !== within && scope.has(f.id) && terms.every((term) => f.name.toLowerCase().includes(term)))
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const folders = sortFolders(
+    active.filter((f) => f.id !== within && scope.has(f.id) && terms.every((term) => f.name.toLowerCase().includes(term))),
+    items,
+    folderSort,
+  )
   // The folder being searched doesn't count as a match, or its name would find everything in it
   const names = new Map(active.filter((f) => f.id !== within).map((f) => [f.id, f.name]))
   const found = searchItems(
@@ -30,7 +33,7 @@ export default function FolderResults({ query, within, layout }: { query: string
     query,
     'All',
     names,
-  )
+  ).filter((item) => matchesItemFilter(item, filter))
 
   if (folders.length === 0 && found.length === 0) {
     return (

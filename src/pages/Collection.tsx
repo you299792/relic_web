@@ -15,6 +15,7 @@ import { activeCollections, folderTreeIds, isDeleted } from '../utils/trash'
 import { folderPath } from '../utils/folders'
 import { sortItems } from '../utils/sort'
 import { isHidden, isShown } from '../utils/hidden'
+import { ITEM_FILTERS, matchesItemFilter } from '../utils/itemFilters'
 
 export default function Collection() {
   const { id = '' } = useParams()
@@ -23,7 +24,10 @@ export default function Collection() {
   const dialog = useDialog()
   const [failed, setFailed] = useState<string | null>(null)
   const controls = useSortAndView()
-  const query = useSearchParams()[0].get('q')?.trim() ?? ''
+  const [searchParams, setSearchParams] = useSearchParams()
+  const query = searchParams.get('q')?.trim() ?? ''
+  const activeFilter = ITEM_FILTERS.find((option) => option.key && option.key === searchParams.get('type')) ?? ITEM_FILTERS[0]
+  const filter = activeFilter.key
   // Which folder the picker is open for, so it doesn’t follow along to another one
   const [addingTo, setAddingTo] = useState<string | null>(null)
 
@@ -41,6 +45,7 @@ export default function Collection() {
   }
 
   const inside = items.filter((i) => i.collectionId === id && isShown(i))
+  const filteredInside = inside.filter((item) => matchesItemFilter(item, filter))
   const hiddenHere = items.filter((i) => i.collectionId === id && !isDeleted(i) && isHidden(i)).length
   const treeIds = new Set(folderTreeIds(collections, id))
   const treeItems = items.filter((i) => i.collectionId && treeIds.has(i.collectionId) && !isDeleted(i)).length
@@ -95,6 +100,32 @@ export default function Collection() {
     >
       <ListPlus size={16} /> Add Items
     </button>
+  )
+  const selectFilter = (key: typeof filter) => {
+    const next = new URLSearchParams(searchParams)
+    if (key) next.set('type', key)
+    else next.delete('type')
+    setSearchParams(next, { replace: true })
+  }
+
+  const filterButtons = (
+    <div role="group" aria-label="Filter items by type" className="flex flex-wrap items-center gap-2">
+      {ITEM_FILTERS.map(({ key, label }) => (
+        <button
+          key={label}
+          type="button"
+          onClick={() => selectFilter(key)}
+          aria-pressed={filter === key}
+          className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold ${
+            filter === key
+              ? 'border-indigo-600 bg-indigo-600 text-white'
+              : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 
   return (
@@ -160,13 +191,19 @@ export default function Collection() {
       {failed && <p role="alert" className="mb-4 text-sm text-red-500">{failed}</p>}
 
       {query ? (
-        <FolderResults query={query} within={id} layout={controls.view} />
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {filterButtons}
+          </div>
+          <FolderResults query={query} within={id} layout={controls.view} filter={filter} />
+        </>
       ) : (
         <>
           <Folders key={id} parentId={id} />
           {inside.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <h2 className="mr-1 text-sm font-bold text-slate-900 dark:text-slate-50">Items</h2>
+              {filterButtons}
               {addExisting}
               <SortAndView {...controls} />
             </div>
@@ -174,7 +211,11 @@ export default function Collection() {
           {inside.length === 0 ? (
             <Empty action={addExisting}>No items in this folder yet. “New item” above saves straight into it, or add some you already have.</Empty>
           ) : (
-            <ItemGrid items={sortItems(inside, controls.sort)} layout={controls.view} empty="" />
+            <ItemGrid
+              items={sortItems(filteredInside, controls.sort)}
+              layout={controls.view}
+              empty={`No ${activeFilter.label.toLowerCase()} in this folder yet.`}
+            />
           )}
         </>
       )}

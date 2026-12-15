@@ -5,26 +5,13 @@ import Empty from '../components/Empty'
 import ItemGrid from '../components/ItemGrid'
 import SortAndView, { useSortAndView } from '../components/SortAndView'
 import { useLibrary } from '../data/library'
-import type { ItemCategory, RelicItem } from '../types/models'
-import { getAttachments } from '../utils/attachments'
+import type { ItemCategory } from '../types/models'
 import { buildGraph } from '../utils/graph'
 import { isShown } from '../utils/hidden'
+import { ITEM_FILTERS, matchesItemFilter } from '../utils/itemFilters'
 import { popularTags, searchItems } from '../utils/search'
 import { sortItems } from '../utils/sort'
 import { activeCollections, isDeleted } from '../utils/trash'
-
-const holds = (item: RelicItem, kind: string) => getAttachments(item).some((f) => f.mimeType?.startsWith(kind))
-const isVideo = (item: RelicItem) => item.type === 'video' || (item.category === 'file' && holds(item, 'video/'))
-
-const FILTERS: { key: string | null; label: string; keep: (item: RelicItem) => boolean }[] = [
-  { key: null, label: 'All', keep: () => true },
-  { key: 'link', label: 'Links', keep: (i) => i.category === 'link' },
-  { key: 'note', label: 'Notes', keep: (i) => i.category === 'note' },
-  { key: 'file', label: 'Files', keep: (i) => i.category === 'file' },
-  // As in the app, a link with a preview picture counts as one with an image
-  { key: 'image', label: 'Images', keep: (i) => !isVideo(i) && (i.type === 'image' || !!i.image || (i.category === 'file' && holds(i, 'image/'))) },
-  { key: 'video', label: 'Videos', keep: isVideo },
-]
 
 const panel = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
 
@@ -54,7 +41,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 export default function Home() {
   const { items, collections, links, loading, error, reload } = useLibrary()
   const [params] = useSearchParams()
-  const active = FILTERS.find((f) => f.key && f.key === params.get('type')) ?? FILTERS[0]
+  const active = ITEM_FILTERS.find((f) => f.key && f.key === params.get('type')) ?? ITEM_FILTERS[0]
   const filter = active.key
   const query = params.get('q') ?? ''
   const controls = useSortAndView()
@@ -69,7 +56,7 @@ export default function Home() {
     .sort((a, b) => a.name.localeCompare(b.name))
   const tags = popularTags(shown, 12)
   const hasSide = folders.length > 0 || tags.length > 0
-  const filtered = shown.filter(active.keep)
+  const filtered = shown.filter((item) => matchesItemFilter(item, filter))
   const visible = query.trim()
     ? searchItems(filtered, query, 'All', folderNames)
     : sortItems(filtered, controls.sort)
@@ -120,7 +107,7 @@ export default function Home() {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
             <div className="min-w-0 flex-1">
               <div className="mb-4 flex flex-wrap items-center gap-2">
-                {FILTERS.map(({ key, label }) => (
+                {ITEM_FILTERS.map(({ key, label }) => (
                   <Link
                     key={label}
                     to={filterHref(key)}

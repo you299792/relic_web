@@ -6,7 +6,7 @@ import { createFolder } from '../data/api'
 import { useLibrary } from '../data/library'
 import type { Collection } from '../types/models'
 import { activeCollections } from '../utils/trash'
-import { FOLDER_COLORS } from '../utils/folders'
+import { FOLDER_COLORS, sortFolders, type FolderSortKey } from '../utils/folders'
 import { isShown } from '../utils/hidden'
 
 const ICONS = { link: LinkIcon, note: FileText, file: Paperclip }
@@ -21,7 +21,7 @@ const dashed =
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /** The folders directly inside `parentId`, with a way to add another. */
-export default function Folders({ parentId }: { parentId: string | null }) {
+export default function Folders({ parentId, sort = 'name-asc' }: { parentId: string | null; sort?: FolderSortKey }) {
   const { user } = useAuth()
   const { collections, items, reload } = useLibrary()
   const [adding, setAdding] = useState(false)
@@ -31,7 +31,7 @@ export default function Folders({ parentId }: { parentId: string | null }) {
   const [busy, setBusy] = useState(false)
 
   const active = activeCollections(collections)
-  const folders = active.filter((f) => (f.parentId ?? null) === parentId).sort((a, b) => a.name.localeCompare(b.name))
+  const folders = sortFolders(active.filter((f) => (f.parentId ?? null) === parentId), items, sort)
   // The top level gets large cards; inside a folder, subfolders stay small above its items
   const large = parentId === null
 
