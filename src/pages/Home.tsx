@@ -9,7 +9,7 @@ import type { ItemCategory, RelicItem } from '../types/models'
 import { getAttachments } from '../utils/attachments'
 import { buildGraph } from '../utils/graph'
 import { isShown } from '../utils/hidden'
-import { popularTags } from '../utils/search'
+import { popularTags, searchItems } from '../utils/search'
 import { sortItems } from '../utils/sort'
 import { activeCollections, isDeleted } from '../utils/trash'
 
@@ -56,16 +56,31 @@ export default function Home() {
   const [params] = useSearchParams()
   const active = FILTERS.find((f) => f.key && f.key === params.get('type')) ?? FILTERS[0]
   const filter = active.key
+  const query = params.get('q') ?? ''
   const controls = useSortAndView()
 
   const live = items.filter((item) => !isDeleted(item))
   const shown = items.filter(isShown)
   const count = (category: ItemCategory) => shown.filter((item) => item.category === category).length
-  const folders = activeCollections(collections)
+  const activeFolders = activeCollections(collections)
+  const folderNames = new Map(activeFolders.map((f) => [f.id, f.name]))
+  const folders = activeFolders
     .filter((f) => !f.parentId)
     .sort((a, b) => a.name.localeCompare(b.name))
   const tags = popularTags(shown, 12)
   const hasSide = folders.length > 0 || tags.length > 0
+  const filtered = shown.filter(active.keep)
+  const visible = query.trim()
+    ? searchItems(filtered, query, 'All', folderNames)
+    : sortItems(filtered, controls.sort)
+
+  const filterHref = (key: string | null) => {
+    const next = new URLSearchParams()
+    if (key) next.set('type', key)
+    if (query.trim()) next.set('q', query)
+    const s = next.toString()
+    return s ? `/?${s}` : '/'
+  }
 
   return (
     <>
@@ -108,7 +123,7 @@ export default function Home() {
                 {FILTERS.map(({ key, label }) => (
                   <Link
                     key={label}
-                    to={key ? `/?type=${key}` : '/'}
+                    to={filterHref(key)}
                     replace
                     aria-current={filter === key ? 'true' : undefined}
                     className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
@@ -122,7 +137,17 @@ export default function Home() {
                 ))}
                 <SortAndView {...controls} />
               </div>
-              <ItemGrid items={sortItems(shown.filter(active.keep), controls.sort)} layout={controls.view} empty={shown.length ? 'Nothing of this kind yet.' : 'Everything here is hidden. Open “Hidden” in the sidebar to bring items back.'} />
+              <ItemGrid
+                items={visible}
+                layout={controls.view}
+                empty={
+                  query.trim()
+                    ? `No items match “${query.trim()}”.`
+                    : shown.length
+                      ? 'Nothing of this kind yet.'
+                      : 'Everything here is hidden. Open “Hidden” in the sidebar to bring items back.'
+                }
+              />
             </div>
 
             {hasSide && (
