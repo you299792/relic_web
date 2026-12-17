@@ -138,7 +138,7 @@ function DeletedItemImages({ item }: { item: RelicItem }) {
 
   return (
     <>
-      <div className={`mt-5 grid gap-3 ${images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid gap-3 ${images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
       {images.map((image, index) => (
         <DeletedItemPhoto
           key={image.key}
@@ -245,6 +245,9 @@ export default function Trash() {
   const selectedEntry = selectedItem ? entries.find((entry) => entry.id === selectedItem.id) : undefined
   const selectedFolder = selectedItem?.collectionId ? collections.find((folder) => folder.id === selectedItem.collectionId) : undefined
   const selectedFiles = selectedItem?.category === 'file' ? getAttachments(selectedItem) : []
+  const selectedType = selectedItem ? TYPES[selectedItem.category] : undefined
+  const SelectedTypeIcon = selectedType?.icon ?? FileText
+  const selectedDaysLeft = selectedEntry ? daysLeft(selectedEntry.deletedAt, now) : 0
 
   useEffect(() => {
     if (!selectedItem) return
@@ -312,66 +315,110 @@ export default function Trash() {
             setSelectedItem(null)
           }}
           onMouseDown={(event) => event.target === event.currentTarget && setSelectedItem(null)}
-          className="m-auto max-h-[90vh] w-[min(38rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl backdrop:bg-slate-950/40"
+          className="m-auto max-h-[calc(100dvh-1rem)] w-[min(48rem,calc(100vw-1rem))] overflow-hidden rounded-3xl border border-slate-200 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-slate-950/40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
         >
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{TYPES[selectedItem.category]?.label ?? 'Item'}</p>
-              <h2 id="deleted-item-title" className="mt-1 break-words text-xl font-extrabold text-slate-900 dark:text-slate-50">{selectedItem.title}</h2>
+          <div className="flex max-h-[calc(100dvh-1rem)] flex-col">
+            <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-6">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+                    style={{ backgroundColor: `${selectedType?.color ?? '#6366F1'}20`, color: selectedType?.color ?? '#6366F1' }}
+                  >
+                    <SelectedTypeIcon size={13} />
+                    {selectedType?.label ?? 'Item'}
+                  </span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${selectedDaysLeft <= 3 ? 'bg-red-500/10 text-red-500' : selectedDaysLeft <= 7 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
+                    {selectedDaysLeft} {selectedDaysLeft === 1 ? 'day' : 'days'} left
+                  </span>
+                </div>
+                <h2 id="deleted-item-title" className="mt-2 break-words text-xl font-extrabold leading-tight text-slate-900 dark:text-slate-50 sm:text-2xl">
+                  {selectedItem.title}
+                </h2>
+              </div>
+              <button type="button" aria-label="Close details" onClick={() => setSelectedItem(null)} className="shrink-0 cursor-pointer rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
+                <X size={18} />
+              </button>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(15rem,0.8fr)]">
+                <section className="min-w-0 space-y-4" aria-label="Item content">
+                  <DeletedItemImages item={selectedItem} />
+                  {selectedItem.url && (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+                      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Link</p>
+                      <a href={toWebUrl(selectedItem.url) ?? undefined} target="_blank" rel="noreferrer" className="break-all text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300">
+                        {selectedItem.url}
+                      </a>
+                      {selectedItem.source && <p className="mt-1 break-words text-xs text-slate-500 dark:text-slate-400">{selectedItem.source}</p>}
+                    </div>
+                  )}
+                  {selectedItem.note && (
+                    <div className={`rounded-2xl border p-4 ${selectedItem.category === 'note' ? 'border-amber-200 bg-amber-50 dark:border-amber-400/25 dark:bg-amber-400/10' : 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50'}`}>
+                      <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Note</h3>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300">{selectedItem.note}</p>
+                    </div>
+                  )}
+                  {selectedFiles.length > 0 && (
+                    <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                      <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Files</h3>
+                      <ul className="space-y-2">
+                        {selectedFiles.map((file) => (
+                          <li key={file.id} className="flex min-w-0 items-center justify-between gap-3 text-sm">
+                            <span className="truncate font-semibold text-slate-700 dark:text-slate-200">{file.name}</span>
+                            {file.size ? <span className="shrink-0 text-xs text-slate-400">{formatBytes(file.size)}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+
+                <aside className="space-y-4">
+                  <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+                    <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">Details</h3>
+                    <dl className="space-y-3 text-sm">
+                      <div className="flex justify-between gap-4">
+                        <dt className="shrink-0 text-slate-400">Saved</dt>
+                        <dd className="text-right font-semibold text-slate-700 dark:text-slate-200">{formatSavedAt(selectedItem.createdAt)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <dt className="shrink-0 text-slate-400">Deleted</dt>
+                        <dd className="text-right font-semibold text-slate-700 dark:text-slate-200">{formatSavedAt(selectedItem.deletedAt ?? '')}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <dt className="shrink-0 text-slate-400">Folder</dt>
+                        <dd className="text-right font-semibold text-slate-700 dark:text-slate-200">{selectedFolder?.name ?? 'None'}</dd>
+                      </div>
+                    </dl>
+                  </section>
+                  {selectedItem.tags.length > 0 && (
+                    <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                      <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">Tags</h3>
+                      <ul className="flex flex-wrap gap-2">
+                        {selectedItem.tags.map((tag) => (
+                          <li key={tag} className="rounded-full bg-indigo-500/10 px-2.5 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-300">#{tag}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </aside>
+              </div>
             </div>
-            <button type="button" aria-label="Close details" onClick={() => setSelectedItem(null)} className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
-          <DeletedItemImages item={selectedItem} />
-          <dl className="mt-5 grid gap-4 text-sm">
-            {selectedItem.url && (
-              <div>
-                <dt className="font-semibold text-slate-400">Link</dt>
-                <dd className="mt-1 break-all">
-                  <a href={toWebUrl(selectedItem.url) ?? undefined} target="_blank" rel="noreferrer" className="font-medium text-indigo-600 hover:underline dark:text-indigo-300">
-                    {selectedItem.url}
-                  </a>
-                </dd>
+            <footer className="flex flex-col-reverse gap-3 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              {failed || error
+                ? <p role="alert" className="text-sm text-red-500">{failed ?? error}</p>
+                : <p className="text-xs text-slate-400">Deleted items are removed after {RETENTION_DAYS} days.</p>}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <button type="button" disabled={busy} onClick={() => void confirmRemove(selectedEntry)} className={`${button} border border-red-500/40 text-red-500 hover:bg-red-500/10`}>
+                  Delete forever
+                </button>
+                <button type="button" disabled={busy} onClick={() => void restore(selectedEntry)} className={`${button} bg-indigo-600 text-white hover:bg-indigo-700`}>
+                  <RotateCcw size={14} /> Restore
+                </button>
               </div>
-            )}
-            {selectedItem.source && <div><dt className="font-semibold text-slate-400">Source</dt><dd className="mt-1 break-words text-slate-700 dark:text-slate-300">{selectedItem.source}</dd></div>}
-            {selectedItem.note && (
-              <div>
-                <dt className="font-semibold text-slate-400">Note</dt>
-                <dd className="mt-1 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-300">{selectedItem.note}</dd>
-              </div>
-            )}
-            {selectedFiles.length > 0 && (
-              <div>
-                <dt className="font-semibold text-slate-400">Files</dt>
-                <dd className="mt-1 space-y-1 text-slate-700 dark:text-slate-300">
-                  {selectedFiles.map((file) => (
-                    <p key={file.id}>{file.name}{file.size ? ` · ${formatBytes(file.size)}` : ''}</p>
-                  ))}
-                </dd>
-              </div>
-            )}
-            {selectedItem.tags.length > 0 && (
-              <div>
-                <dt className="font-semibold text-slate-400">Tags</dt>
-                <dd className="mt-1 break-words text-slate-700 dark:text-slate-300">{selectedItem.tags.map((tag) => `#${tag}`).join(', ')}</dd>
-              </div>
-            )}
-            {selectedFolder && <div><dt className="font-semibold text-slate-400">Folder</dt><dd className="mt-1 text-slate-700 dark:text-slate-300">{selectedFolder.name}</dd></div>}
-            <div className="grid grid-cols-2 gap-3">
-              <div><dt className="font-semibold text-slate-400">Saved</dt><dd className="mt-1 text-slate-700 dark:text-slate-300">{formatSavedAt(selectedItem.createdAt)}</dd></div>
-              <div><dt className="font-semibold text-slate-400">Deleted</dt><dd className="mt-1 text-slate-700 dark:text-slate-300">{formatSavedAt(selectedItem.deletedAt ?? '')}</dd></div>
-            </div>
-          </dl>
-          {(failed || error) && <p role="alert" className="mt-4 text-sm text-red-500">{failed ?? error}</p>}
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={busy} onClick={() => void restore(selectedEntry)} className={`${button} bg-indigo-600 text-white hover:bg-indigo-700`}>
-              <RotateCcw size={14} /> Restore
-            </button>
-            <button type="button" disabled={busy} onClick={() => void confirmRemove(selectedEntry)} className={`${button} text-red-500 hover:bg-red-500/10`}>
-              Delete forever
-            </button>
+            </footer>
           </div>
         </dialog>
       )}
