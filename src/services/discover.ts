@@ -239,12 +239,12 @@ function toIso(value?: string | null): string | undefined {
 // ---------- dev.to ----------
 
 /** `top` is the window in days. With `tagged` false it returns the top articles across all tags. */
-async function fetchDevTo(topic: string, label = topic, top = 30, tagged = true): Promise<DiscoverArticle[]> {
+async function fetchDevTo(topic: string, label = topic, top = 30, tagged = true, page = 1): Promise<DiscoverArticle[]> {
   // dev.to tags are single alphanumeric tokens
   const tag = topic.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (tagged && !tag) return [];
   const data = (await getJson(
-    `https://dev.to/api/articles?${tagged ? `tag=${encodeURIComponent(tag)}&` : ''}per_page=10&top=${top}`
+    `https://dev.to/api/articles?${tagged ? `tag=${encodeURIComponent(tag)}&` : ''}per_page=10&page=${page}&top=${top}`
   )) as any[];
   return (Array.isArray(data) ? data : []).map((a) => ({
     id: `devto-${a.id}`,
@@ -289,27 +289,27 @@ function mapHnHits(hits: any[] | undefined, topic: string): DiscoverArticle[] {
     });
 }
 
-async function fetchHackerNews(topic: string): Promise<DiscoverArticle[]> {
+async function fetchHackerNews(topic: string, page = 0): Promise<DiscoverArticle[]> {
   const since = Math.floor(Date.now() / 1000) - 365 * 86400;
   const data = (await getJson(
     `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(topic)}&tags=story&hitsPerPage=8` +
-      `&numericFilters=${encodeURIComponent(`created_at_i>${since},points>20`)}`
+      `&numericFilters=${encodeURIComponent(`created_at_i>${since},points>20`)}&page=${page}`
   )) as { hits?: any[] };
   return mapHnHits(data.hits, topic);
 }
 
-async function fetchHnFrontPage(label: string): Promise<DiscoverArticle[]> {
-  const data = (await getJson('https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=25')) as {
+async function fetchHnFrontPage(label: string, page = 0): Promise<DiscoverArticle[]> {
+  const data = (await getJson(`https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=25&page=${page}`)) as {
     hits?: any[];
   };
   return mapHnHits(data.hits, label);
 }
 
-async function fetchHnRecent(label: string, days: number, minPoints: number): Promise<DiscoverArticle[]> {
+async function fetchHnRecent(label: string, days: number, minPoints: number, page = 0): Promise<DiscoverArticle[]> {
   const since = Math.floor(Date.now() / 1000) - days * 86400;
   const data = (await getJson(
     `https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=20` +
-      `&numericFilters=${encodeURIComponent(`created_at_i>${since},points>${minPoints}`)}`
+      `&numericFilters=${encodeURIComponent(`created_at_i>${since},points>${minPoints}`)}&page=${page}`
   )) as { hits?: any[] };
   return mapHnHits(data.hits, label);
 }
@@ -499,29 +499,36 @@ function collect(settled: PromiseSettledResult<DiscoverArticle[]>[]): DiscoverAr
 }
 
 /** Articles for interest topics or a search query (dev.to + Hacker News). */
-export async function fetchDiscoverFeed(topics: string[]): Promise<DiscoverArticle[]> {
-  const settled = await Promise.allSettled(topics.flatMap((t) => [fetchDevTo(t), fetchHackerNews(t)]));
+export async function fetchDiscoverFeed(topics: string[], page = 0): Promise<DiscoverArticle[]> {
+  const settled = await Promise.allSettled(
+    topics.flatMap((t) => [fetchDevTo(t, t, 30, true, page + 1), fetchHackerNews(t, page)])
+  );
   return interleave(collect(settled));
 }
 
-async function fetchCategoryLive(category: DiscoverCategory): Promise<DiscoverArticle[]> {
+async function fetchCategoryLive(category: DiscoverCategory, page = 0): Promise<DiscoverArticle[]> {
   const label = labelFor(category);
-  const rss = (RSS_SOURCES[category] ?? []).map((s) => fetchRss(s, label));
+  const rss = page === 0 ? (RSS_SOURCES[category] ?? []).map((s) => fetchRss(s, label)) : [];
   let jobs: Promise<DiscoverArticle[]>[];
 
   switch (category) {
     case 'trending':
       jobs = [
-        fetchGoogleTrends(label),
-        fetchHnFrontPage(label).then((l) => l.slice(0, 8)),
-        fetchDevTo('', label, 1, false).then((l) => l.slice(0, 6)),
+        ...(page === 0 ? [fetchGoogleTrends(label)] : []),
+        fetchHnFrontPage(label, page),
+        fetchDevTo('', label, 1, false, page + 1),
       ];
       break;
     case 'tech':
-      jobs = [...rss, fetchHnRecent(label, 7, 50), fetchDevTo('', label, 7, false)];
+      jobs = [...rss, fetchHnRecent(label, 7, 50, page), fetchDevTo('', label, 7, false, page + 1)];
       break;
     case 'design':
-      jobs = [...rss, fetchDevTo('design', label, 7), fetchDevTo('ux', label, 7), fetchDevTo('css', label, 7)];
+      jobs = [
+        ...rss,
+        fetchDevTo('design', label, 7, true, page + 1),
+        fetchDevTo('ux', label, 7, true, page + 1),
+        fetchDevTo('css', label, 7, true, page + 1),
+      ];
       break;
     default:
       jobs = rss;
@@ -548,33 +555,35 @@ interface CacheEntry {
  * Current articles for a category. Cached for 15 minutes; pass `force` to bypass.
  * If the network fails, a stale cache is returned instead of an error.
  */
-export async function fetchCategoryFeed(category: DiscoverCategory, force = false): Promise<DiscoverArticle[]> {
+export async function fetchCategoryFeed(category: DiscoverCategory, force = false, page = 0): Promise<DiscoverArticle[]> {
   if (category === 'all') {
     // Combine every category (each uses its own cache), mixed round-robin.
-    const parts = ALL_SOURCES.map((c) => fetchCategoryFeed(c, force));
+    const parts = ALL_SOURCES.map((c) => fetchCategoryFeed(c, force, page));
     return interleave(collect(await Promise.allSettled(parts)));
   }
   const cacheKey = CACHE_PREFIX + category;
   let cached: CacheEntry | null = null;
-  try {
-    const raw = await AsyncStorage.getItem(cacheKey);
-    if (raw) cached = JSON.parse(raw) as CacheEntry;
-  } catch {
-    cached = null;
+  if (page === 0) {
+    try {
+      const raw = await AsyncStorage.getItem(cacheKey);
+      if (raw) cached = JSON.parse(raw) as CacheEntry;
+    } catch {
+      cached = null;
+    }
   }
-  if (!force && cached && Date.now() - cached.at < CACHE_TTL_MS && cached.articles.length > 0) {
+  if (page === 0 && !force && cached && Date.now() - cached.at < CACHE_TTL_MS && cached.articles.length > 0) {
     return cached.articles;
   }
 
   try {
-    const articles = await fetchCategoryLive(category);
-    if (articles.length > 0) {
+    const articles = await fetchCategoryLive(category, page);
+    if (page === 0 && articles.length > 0) {
       const entry: CacheEntry = { at: Date.now(), articles };
       AsyncStorage.setItem(cacheKey, JSON.stringify(entry)).catch(() => {});
     }
     return articles;
   } catch (e) {
-    if (cached && cached.articles.length > 0) return cached.articles;
+    if (page === 0 && cached && cached.articles.length > 0) return cached.articles;
     throw e;
   }
 }

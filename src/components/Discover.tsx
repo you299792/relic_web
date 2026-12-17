@@ -134,6 +134,7 @@ export default function Discover({ query }: { query: string }) {
   const shownRef = useRef<DiscoverArticle[]>([])
   const seenRef = useRef<Set<string>>(new Set())
   const loadingMoreRef = useRef(false)
+  const pageRef = useRef(0)
 
   const text = query.trim()
   const live = items.filter((i) => !isDeleted(i))
@@ -166,6 +167,7 @@ export default function Discover({ query }: { query: string }) {
           const first = pickBatch(articles, seen)
           if (!text) markSeen(category, seen, first.map((article) => article.id))
           seenRef.current = seen
+          pageRef.current = 0
           showArticles(first)
           setDone(false)
           setMoreFailed(false)
@@ -190,9 +192,9 @@ export default function Discover({ query }: { query: string }) {
   }, [key, text, category, topics, refresh, showArticles])
 
   const fetchPool = useCallback(
-    () => text || category === 'foryou'
-      ? fetchDiscoverFeed(topics ? topics.split('\n') : FALLBACK_TOPICS)
-      : fetchCategoryFeed(category, true),
+    (page: number) => text || category === 'foryou'
+      ? fetchDiscoverFeed(topics ? topics.split('\n') : FALLBACK_TOPICS, page)
+      : fetchCategoryFeed(category, true, page),
     [text, category, topics],
   )
 
@@ -207,10 +209,18 @@ export default function Discover({ query }: { query: string }) {
       let next = nextBatch(result.articles, shownIds, seenRef.current, BATCH_SIZE)
 
       if (next.length === 0) {
-        const fresh = await fetchPool()
-        if (keyRef.current !== activeKey) return
-        setResult({ key: activeKey, articles: fresh, failed: false })
-        next = nextBatch(fresh, shownIds, seenRef.current, BATCH_SIZE)
+        let attempts = 0
+        let fresh: DiscoverArticle[] = []
+        while (next.length === 0 && attempts < 3) {
+          const page = pageRef.current + 1
+          fresh = await fetchPool(page)
+          if (keyRef.current !== activeKey) return
+          pageRef.current = page
+          setResult({ key: activeKey, articles: fresh, failed: false })
+          next = nextBatch(fresh, shownIds, seenRef.current, BATCH_SIZE)
+          attempts += 1
+          if (fresh.length === 0) break
+        }
       }
 
       if (keyRef.current !== activeKey) return
@@ -254,7 +264,7 @@ export default function Discover({ query }: { query: string }) {
       window.removeEventListener('scroll', checkPosition)
       window.removeEventListener('resize', checkPosition)
     }
-  }, [loading, loadingMore, done, moreFailed, result, key, loadMore])
+  }, [loading, loadingMore, shown.length, done, moreFailed, result, key, loadMore])
 
   const copies = (url: string) => items.filter((i) => i.url && normalizeUrl(i.url) === normalizeUrl(url))
 
@@ -370,7 +380,7 @@ export default function Discover({ query }: { query: string }) {
             </div>
           )}
           {done && shown.length > 0 && (
-            <p className="mt-5 text-center text-sm text-slate-400">You’re all caught up. Refresh to check for more.</p>
+            <p className="mt-5 text-center text-sm text-slate-400">You’ve reached the end of the available articles.</p>
           )}
           {!done && !moreFailed && <div ref={sentinel} aria-hidden="true" className="h-px" />}
         </>
