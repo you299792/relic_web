@@ -285,7 +285,7 @@ export default function Trash() {
   }
 
   const confirmRemove = async (entry: Entry) => {
-    const sure = await dialog.confirm({ title: 'Delete for good?', message: `“${entry.name}” can’t be brought back.`, confirmLabel: 'Delete forever', danger: true })
+    const sure = await dialog.confirm({ title: 'Delete for good?', message: `“${entry.name}” can’t be brought back.`, confirmLabel: 'Delete forever', danger: true, blurBackdrop: false })
     if (sure && await run(entry.remove)) setSelectedItem(null)
   }
 

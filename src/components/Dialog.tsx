@@ -11,6 +11,7 @@ interface Action {
 interface Options {
   title: string
   message?: string
+  blurBackdrop?: boolean
   /** Shows a text box, starting with `initial`. */
   input?: { label: string; initial: string }
   actions: Action[]
@@ -29,7 +30,7 @@ interface Request {
 
 interface Dialogs {
   choose: (options: Options) => Promise<Answer>
-  confirm: (options: { title: string; message: string; confirmLabel: string; danger?: boolean }) => Promise<boolean>
+  confirm: (options: { title: string; message: string; confirmLabel: string; danger?: boolean; blurBackdrop?: boolean }) => Promise<boolean>
   /** The trimmed text, or null when dismissed or left empty. */
   prompt: (options: { title: string; message?: string; label: string; initial: string; confirmLabel: string }) => Promise<string | null>
   notify: (title: string, message: string) => Promise<void>
@@ -87,7 +88,7 @@ function Modal({ options, onAnswer }: { options: Options; onAnswer: (answer: Ans
       }}
       // A press on the dimmed background
       onMouseDown={(e) => e.target === e.currentTarget && onAnswer(null)}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
+      className={`m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0 shadow-2xl backdrop:bg-slate-950/60 ${options.blurBackdrop === false ? '' : 'backdrop:backdrop-blur-sm'}`}
     >
       <form onSubmit={submit} className="p-6">
         <div className="flex items-start justify-between">
@@ -164,8 +165,8 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       })
     return {
       choose,
-      confirm: async ({ title, message, confirmLabel, danger }) =>
-        !!(await choose({ title, message, actions: [{ value: 'yes', label: confirmLabel, tone: danger ? 'danger' : 'primary' }] })),
+      confirm: async ({ title, message, confirmLabel, danger, blurBackdrop }) =>
+        !!(await choose({ title, message, blurBackdrop, actions: [{ value: 'yes', label: confirmLabel, tone: danger ? 'danger' : 'primary' }] })),
       prompt: async ({ title, message, label, initial, confirmLabel }) =>
         (await choose({ title, message, input: { label, initial }, actions: [{ value: 'yes', label: confirmLabel }] }))?.text || null,
       notify: async (title, message) => {
