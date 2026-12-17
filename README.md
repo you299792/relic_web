@@ -95,6 +95,41 @@ These screenshots show the real interface in dark mode. Signed-in dashboard scre
 
 The website's browser application, Supabase services, data flows, security boundaries and deployment responsibilities are described in [System Architecture](docs/system-architecture.md). The diagram and documentation cover the website only.
 
+### Saving an item with files
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Form as ItemForm
+    participant Page as NewItem page
+    participant API as Data API
+    participant Storage as Supabase Storage
+    participant DB as Supabase Postgres
+    participant Library as LibraryProvider
+    participant Router as React Router
+
+    User->>Form: Enter item details and select files
+    Form->>Page: Submit validated values
+    Page->>API: createFileItem(userId, input)
+    API->>API: Generate item ID and attachment paths
+    loop For each selected file
+        API->>Storage: Upload to private item-files bucket
+        Storage-->>API: Confirm upload
+    end
+    API->>DB: Insert item and attachment metadata
+    DB->>DB: Check database policies
+    DB-->>API: Confirm item row
+    API->>DB: Upsert tags and assign item tags
+    DB-->>API: Confirm tag assignments
+    API-->>Page: Return item ID
+    Page->>Library: reload()
+    Library->>DB: Read the user's library
+    DB-->>Library: Return rows allowed by RLS
+    Library-->>Page: Update shared library state
+    Page->>Router: Navigate to the new item
+    Router-->>User: Show the saved item
+```
+
 ## Project structure
 
 ```text
