@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { CircleCheck, FileText, Folder, Link as LinkIcon, Paperclip, RotateCcw, Trash2, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, CircleCheck, FileText, Folder, Link as LinkIcon, Paperclip, RotateCcw, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Empty from '../components/Empty'
 import Page from '../components/Page'
@@ -37,16 +37,157 @@ const TYPES: Record<ItemCategory, { icon: LucideIcon; color: string; label: stri
 
 const FILTERS = ['All', 'Items', 'Folders'] as const
 
-function DeletedItemImage({ item }: { item: RelicItem }) {
-  const imageAttachment = item.category === 'file'
-    ? getAttachments(item).find((file) => file.mimeType?.startsWith('image/') && file.path)
-    : undefined
-  const path = item.thumbnailPath ?? (item.type === 'image' ? item.filePath : imageAttachment?.path)
-  const storedImage = useSignedUrl(item.image ? null : path)
-  const image = item.image || storedImage
+interface DeletedImageSource {
+  key: string
+  path?: string
+  url?: string
+}
 
-  if (!image) return null
-  return <img src={image} alt={`${item.title} preview`} className="mt-5 max-h-80 w-full rounded-2xl bg-slate-100 object-contain dark:bg-slate-800" />
+function DeletedItemPhoto({
+  image,
+  title,
+  index,
+  visible,
+  more,
+  onOpen,
+  onResolved,
+}: {
+  image: DeletedImageSource
+  title: string
+  index: number
+  visible: boolean
+  more: number
+  onOpen: () => void
+  onResolved: (index: number, url: string | null) => void
+}) {
+  const storedImage = useSignedUrl(image.path)
+  const src = image.url ?? storedImage
+
+  useEffect(() => {
+    onResolved(index, typeof src === 'string' ? src : null)
+  }, [index, onResolved, src])
+
+  if (!visible || !src) return null
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={more > 0 ? `View image ${index + 1}; ${more} more images` : `View image ${index + 1}`}
+      className="group relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:bg-slate-800"
+    >
+      <img src={src} alt={`${title} image ${index + 1}`} className="h-full w-full object-cover transition group-hover:scale-105" />
+      {more > 0 && (
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-slate-950/60 text-3xl font-extrabold text-white">
+          +{more}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function DeletedItemImages({ item }: { item: RelicItem }) {
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [resolvedUrls, setResolvedUrls] = useState<Record<number, string>>({})
+  const viewer = useRef<HTMLDialogElement>(null)
+  const imageFiles = item.category === 'file'
+    ? getAttachments(item).filter((file) => file.mimeType?.startsWith('image/') && file.path)
+    : []
+  const imageUris = new Set(imageFiles.map((file) => file.uri))
+  const images: DeletedImageSource[] = []
+
+  if (item.image && !imageUris.has(item.image)) images.push({ key: item.image, url: item.image })
+  for (const file of imageFiles) {
+    if (file.path && !images.some((image) => image.path === file.path || image.key === file.path)) {
+      images.push({ key: file.path, path: file.path })
+    }
+  }
+  if (images.length === 0 && item.type === 'image' && item.filePath) {
+    images.push({ key: item.filePath, path: item.filePath })
+  }
+  if (images.length === 0 && item.thumbnailPath) {
+    images.push({ key: item.thumbnailPath, path: item.thumbnailPath })
+  }
+
+  const open = selectedIndex !== null
+  const onResolved = useCallback((index: number, url: string | null) => {
+    setResolvedUrls((current) => {
+      if (url && current[index] === url) return current
+      if (!url && !(index in current)) return current
+      const next = { ...current }
+      if (url) next[index] = url
+      else delete next[index]
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const element = viewer.current
+    if (!element) return
+    if (!element.open) element.showModal()
+    return () => {
+      if (element.open) element.close()
+    }
+  }, [open])
+
+  if (images.length === 0) return null
+
+  const move = (offset: number) => {
+    setSelectedIndex((current) => current === null ? null : (current + offset + images.length) % images.length)
+  }
+
+  return (
+    <>
+      <div className={`mt-5 grid gap-3 ${images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {images.map((image, index) => (
+        <DeletedItemPhoto
+          key={image.key}
+          image={image}
+          title={item.title}
+          index={index}
+          visible={index < 2}
+          more={index === 1 ? images.length - 2 : 0}
+          onOpen={() => setSelectedIndex(index === 1 && images.length > 2 ? 2 : index)}
+          onResolved={onResolved}
+        />
+      ))}
+      </div>
+      {open && selectedIndex !== null && (
+      <dialog
+        ref={viewer}
+        aria-label="Image viewer"
+        onCancel={(event) => {
+          event.preventDefault()
+          setSelectedIndex(null)
+        }}
+        onMouseDown={(event) => event.target === event.currentTarget && setSelectedIndex(null)}
+        className="m-0 h-[100dvh] w-screen max-h-none max-w-none border-0 bg-slate-950/95 p-0 text-white backdrop:bg-slate-950/80"
+      >
+        <div className="relative flex h-full w-full items-center justify-center p-4">
+          <button type="button" aria-label="Close image viewer" onClick={() => setSelectedIndex(null)} className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-2 hover:bg-white/20">
+            <X size={22} />
+          </button>
+          {images.length > 1 && (
+            <>
+              <button type="button" aria-label="Previous image" onClick={() => move(-1)} className="absolute left-3 z-10 rounded-full bg-white/10 p-2 hover:bg-white/20 sm:left-6">
+                <ChevronLeft size={26} />
+              </button>
+              <button type="button" aria-label="Next image" onClick={() => move(1)} className="absolute right-3 z-10 rounded-full bg-white/10 p-2 hover:bg-white/20 sm:right-6">
+                <ChevronRight size={26} />
+              </button>
+            </>
+          )}
+          {resolvedUrls[selectedIndex] ? (
+            <img src={resolvedUrls[selectedIndex]} alt={`${item.title} image ${selectedIndex + 1} of ${images.length}`} className="max-h-full max-w-full object-contain" />
+          ) : (
+            <p className="text-sm text-white/70">Loading image…</p>
+          )}
+          <p className="absolute bottom-4 text-sm text-white/70">{selectedIndex + 1} / {images.length}</p>
+        </div>
+      </dialog>
+      )}
+    </>
+  )
 }
 
 export default function Trash() {
@@ -182,7 +323,7 @@ export default function Trash() {
               <span aria-hidden="true">×</span>
             </button>
           </div>
-          <DeletedItemImage item={selectedItem} />
+          <DeletedItemImages item={selectedItem} />
           <dl className="mt-5 grid gap-4 text-sm">
             {selectedItem.url && (
               <div>
