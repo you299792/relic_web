@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Bookmark, BookmarkCheck, Briefcase, Clapperboard, Cpu, FlaskConical, Gamepad2, Globe, Heart, LayoutGrid,
   Music, PenTool, RefreshCw, Shirt, Sparkles, Star, TrendingUp, Trophy, Tv, type LucideIcon,
@@ -14,6 +14,10 @@ import {
   FALLBACK_TOPICS,
   fetchCategoryFeed,
   fetchDiscoverFeed,
+  loadSeen,
+  markSeen,
+  nextBatch,
+  pickBatch,
   type DiscoverArticle,
   type DiscoverCategory,
 } from '../services/discover'
@@ -120,15 +124,32 @@ export default function Discover({ query }: { query: string }) {
   const [category, setCategory] = useState<DiscoverCategory>('all')
   const [refresh, setRefresh] = useState(0)
   const [result, setResult] = useState<Result>()
-  const [count, setCount] = useState(BATCH_SIZE)
+  const [shown, setShown] = useState<DiscoverArticle[]>([])
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreFailed, setMoreFailed] = useState(false)
+  const [done, setDone] = useState(false)
   const [busyUrl, setBusyUrl] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const shownRef = useRef<DiscoverArticle[]>([])
+  const seenRef = useRef<Set<string>>(new Set())
+  const loadingMoreRef = useRef(false)
 
   const text = query.trim()
   const live = items.filter((i) => !isDeleted(i))
   // A string, so saving an article doesn't reload the feed unless the interests really change
   const topics = (text ? [text] : category === 'foryou' ? buildInterests(live) : []).join('\n')
   const key = text ? `q:${text}#${refresh}` : `${category}:${category === 'foryou' ? topics : ''}#${refresh}`
+  const keyRef = useRef(key)
+  useLayoutEffect(() => {
+    keyRef.current = key
+  }, [key])
+  const loading = result?.key !== key
+
+  const showArticles = useCallback((articles: DiscoverArticle[]) => {
+    shownRef.current = articles
+    setShown(articles)
+  }, [])
 
   useEffect(() => {
     let current = true
@@ -139,17 +160,26 @@ export default function Discover({ query }: { query: string }) {
           text || category === 'foryou'
             ? fetchDiscoverFeed(topics ? topics.split('\n') : FALLBACK_TOPICS)
             : fetchCategoryFeed(category, refresh > 0)
-        request.then(
-          (articles) => {
-            if (!current) return
-            setResult({ key, articles, failed: false })
-            setCount(BATCH_SIZE)
-          },
-          (err) => {
-            console.warn('Could not load articles:', err)
-            if (current) setResult({ key, articles: [], failed: true })
+        request.then(async (articles) => {
+          const seen = text ? new Set<string>() : await loadSeen(category)
+          if (!current) return
+          const first = pickBatch(articles, seen)
+          if (!text) markSeen(category, seen, first.map((article) => article.id))
+          seenRef.current = seen
+          showArticles(first)
+          setDone(false)
+          setMoreFailed(false)
+          loadingMoreRef.current = false
+          setLoadingMore(false)
+          setResult({ key, articles, failed: false })
+        }).catch((err) => {
+          console.warn('Could not load articles:', err)
+          if (current) {
+            showArticles([])
+            setDone(true)
+            setResult({ key, articles: [], failed: true })
           }
-        )
+        })
       },
       text ? 500 : 0
     )
@@ -157,7 +187,74 @@ export default function Discover({ query }: { query: string }) {
       current = false
       clearTimeout(timer)
     }
-  }, [key, text, category, topics, refresh])
+  }, [key, text, category, topics, refresh, showArticles])
+
+  const fetchPool = useCallback(
+    () => text || category === 'foryou'
+      ? fetchDiscoverFeed(topics ? topics.split('\n') : FALLBACK_TOPICS)
+      : fetchCategoryFeed(category, true),
+    [text, category, topics],
+  )
+
+  const loadMore = useCallback(async () => {
+    if (loading || !result || result.failed || done || loadingMoreRef.current) return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    setMoreFailed(false)
+    const activeKey = key
+    try {
+      const shownIds = new Set(shownRef.current.map((article) => article.id))
+      let next = nextBatch(result.articles, shownIds, seenRef.current, BATCH_SIZE)
+
+      if (next.length === 0) {
+        const fresh = await fetchPool()
+        if (keyRef.current !== activeKey) return
+        setResult({ key: activeKey, articles: fresh, failed: false })
+        next = nextBatch(fresh, shownIds, seenRef.current, BATCH_SIZE)
+      }
+
+      if (keyRef.current !== activeKey) return
+      if (next.length === 0) {
+        setDone(true)
+      } else {
+        if (!text) markSeen(category, seenRef.current, next.map((article) => article.id))
+        showArticles([...shownRef.current, ...next])
+      }
+    } catch (err) {
+      console.warn('Could not load more articles:', err)
+      if (keyRef.current === activeKey) setMoreFailed(true)
+    } finally {
+      loadingMoreRef.current = false
+      setLoadingMore(false)
+    }
+  }, [loading, result, done, key, fetchPool, text, category, showArticles])
+
+  useEffect(() => {
+    const node = sentinel.current
+    if (!node || loading || done || moreFailed || result?.key !== key) return
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) void loadMore()
+        },
+        { rootMargin: '500px 0px' },
+      )
+      observer.observe(node)
+      return () => observer.disconnect()
+    }
+
+    const checkPosition = () => {
+      if (node.getBoundingClientRect().top <= window.innerHeight + 500) void loadMore()
+    }
+    window.addEventListener('scroll', checkPosition, { passive: true })
+    window.addEventListener('resize', checkPosition)
+    checkPosition()
+    return () => {
+      window.removeEventListener('scroll', checkPosition)
+      window.removeEventListener('resize', checkPosition)
+    }
+  }, [loading, loadingMore, done, moreFailed, result, key, loadMore])
 
   const copies = (url: string) => items.filter((i) => i.url && normalizeUrl(i.url) === normalizeUrl(url))
 
@@ -193,7 +290,6 @@ export default function Discover({ query }: { query: string }) {
     setBusyUrl(null)
   }
 
-  const loading = result?.key !== key
   const label = DISCOVER_CATEGORIES.find((c) => c.key === category)?.label
 
   return (
@@ -253,7 +349,7 @@ export default function Discover({ query }: { query: string }) {
       ) : (
         <>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {result.articles.slice(0, count).map((article, index) => (
+            {shown.map((article, index) => (
               <ArticleCard
                 key={article.id}
                 article={article}
@@ -264,11 +360,19 @@ export default function Discover({ query }: { query: string }) {
               />
             ))}
           </ul>
-          {count < result.articles.length && (
-            <button type="button" onClick={() => setCount((c) => c + BATCH_SIZE)} className="mx-auto mt-5 block cursor-pointer rounded-full bg-indigo-600 px-5 py-2 text-sm font-bold text-white">
-              Load more
-            </button>
+          {loadingMore && <p role="status" className="mt-5 text-center text-sm text-slate-400">Loading more articles…</p>}
+          {moreFailed && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+              <p>Couldn’t load more articles.</p>
+              <button type="button" onClick={() => { setMoreFailed(false); void loadMore() }} className="cursor-pointer font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+                Try again
+              </button>
+            </div>
           )}
+          {done && shown.length > 0 && (
+            <p className="mt-5 text-center text-sm text-slate-400">You’re all caught up. Refresh to check for more.</p>
+          )}
+          {!done && !moreFailed && <div ref={sentinel} aria-hidden="true" className="h-px" />}
         </>
       )}
     </section>
