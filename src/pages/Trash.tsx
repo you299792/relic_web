@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, CircleCheck, Clock3, FileText, Folder, Link as LinkIcon, Paperclip, RotateCcw, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, CircleCheck, Clock3, FileText, Folder, Link as LinkIcon, ListChecks, Paperclip, RotateCcw, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Empty from '../components/Empty'
 import Page from '../components/Page'
@@ -197,6 +197,9 @@ export default function Trash() {
   const [now] = useState(() => Date.now())
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All')
   const [restored, setRestored] = useState<{ name: string; home: string } | null>(null)
+  const [bulkMessage, setBulkMessage] = useState<string | null>(null)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [selectedItem, setSelectedItem] = useState<RelicItem | null>(null)
   const detailDialog = useRef<HTMLDialogElement>(null)
   const dialog = useDialog()
@@ -242,6 +245,8 @@ export default function Trash() {
     Folders: entries.filter((e) => !e.category).length,
   }
   const shown = entries.filter((e) => filter === 'All' || (filter === 'Folders') === !e.category)
+  const selectedEntries = shown.filter((entry) => selectedIds.has(entry.id))
+  const allShownSelected = shown.length > 0 && selectedEntries.length === shown.length
   const selectedEntry = selectedItem ? entries.find((entry) => entry.id === selectedItem.id) : undefined
   const selectedFolder = selectedItem?.collectionId ? collections.find((folder) => folder.id === selectedItem.collectionId) : undefined
   const selectedFiles = selectedItem?.category === 'file' ? getAttachments(selectedItem) : []
@@ -263,6 +268,7 @@ export default function Trash() {
     if (busy) return false
     setBusy(true)
     setFailed(null)
+    setBulkMessage(null)
     setRestored(null)
     let done = true
     try {
@@ -277,16 +283,83 @@ export default function Trash() {
     return done
   }
 
+  const runBatch = async (targets: Entry[], action: 'restore' | 'delete') => {
+    if (busy || targets.length === 0) return
+    setBusy(true)
+    setFailed(null)
+    setBulkMessage(null)
+    setRestored(null)
+    const failedEntries: Entry[] = []
+    let completed = 0
+
+    for (const entry of targets) {
+      try {
+        await (action === 'restore' ? entry.restore() : entry.remove())
+        completed += 1
+      } catch (err) {
+        console.error(`Recently Deleted bulk ${action} failed for "${entry.name}":`, err)
+        failedEntries.push(entry)
+      }
+    }
+
+    await reload()
+    setBusy(false)
+    setSelectedIds(new Set(failedEntries.map((entry) => entry.id)))
+    setSelectionMode(failedEntries.length > 0)
+    if (failedEntries.length > 0) {
+      setFailed(`Couldn’t ${action === 'restore' ? 'restore' : 'delete'} ${failedEntries.length} of ${targets.length} entries. Failed entries remain selected so you can retry.`)
+    } else {
+      const verb = action === 'restore' ? 'restored' : 'deleted forever'
+      setBulkMessage(`${completed} ${completed === 1 ? 'entry' : 'entries'} ${verb}.`)
+    }
+  }
+
+  const toggleSelection = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const restoreAll = () => runBatch(entries, 'restore')
+  const restoreSelected = () => runBatch(selectedEntries, 'restore')
+
+  const deleteSelected = async () => {
+    if (selectedEntries.length === 0) return
+    const sure = await dialog.confirm({
+      title: `Delete ${selectedEntries.length} ${selectedEntries.length === 1 ? 'entry' : 'entries'} forever?`,
+      message: 'These entries can’t be brought back.',
+      confirmLabel: 'Delete forever',
+      danger: true,
+      blurBackdrop: false,
+    })
+    if (sure) await runBatch(selectedEntries, 'delete')
+  }
+
   const restore = async (entry: Entry) => {
     if (await run(entry.restore)) {
       setRestored({ name: entry.name, home: entry.home })
       setSelectedItem(null)
+      setSelectedIds((current) => {
+        const next = new Set(current)
+        next.delete(entry.id)
+        return next
+      })
     }
   }
 
   const confirmRemove = async (entry: Entry) => {
     const sure = await dialog.confirm({ title: 'Delete for good?', message: `“${entry.name}” can’t be brought back.`, confirmLabel: 'Delete forever', danger: true, blurBackdrop: false })
-    if (sure && await run(entry.remove)) setSelectedItem(null)
+    if (sure && await run(entry.remove)) {
+      setSelectedItem(null)
+      setSelectedIds((current) => {
+        const next = new Set(current)
+        next.delete(entry.id)
+        return next
+      })
+    }
   }
 
   const confirmEmpty = async () => {
@@ -304,6 +377,12 @@ export default function Trash() {
           <CircleCheck size={17} className="shrink-0" />
           <span className="min-w-0 break-words">“{restored.name}” was restored.</span>
           <Link to={restored.home} className="ml-auto shrink-0 font-bold underline">Open it</Link>
+        </p>
+      )}
+      {bulkMessage && (
+        <p role="status" className="mb-4 flex items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+          <CircleCheck size={17} className="shrink-0" />
+          {bulkMessage}
         </p>
       )}
       {selectedItem && selectedEntry && (
@@ -434,7 +513,10 @@ export default function Trash() {
                 key={option}
                 type="button"
                 aria-pressed={filter === option}
-                onClick={() => setFilter(option)}
+                onClick={() => {
+                  setFilter(option)
+                  setSelectedIds(new Set())
+                }}
                 className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${
                   filter === option ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
@@ -442,9 +524,51 @@ export default function Trash() {
                 {option} <span className={`ml-1 text-xs ${filter === option ? 'text-indigo-200' : 'text-slate-400'}`}>{counts[option]}</span>
               </button>
             ))}
-            <button type="button" disabled={busy} onClick={() => void confirmEmpty()} className={`${button} ml-auto border border-red-500/40 text-red-500 transition-colors hover:bg-red-500/10`}>
-              <Trash2 size={15} /> Empty Recently Deleted
-            </button>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {selectionMode ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setSelectedIds(allShownSelected ? new Set() : new Set(shown.map((entry) => entry.id)))}
+                    className={`${button} border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}
+                  >
+                    <Check size={15} /> {allShownSelected ? 'Clear selection' : 'Select all'}
+                  </button>
+                  <span className="px-1 text-sm font-semibold text-slate-500 dark:text-slate-400">{selectedEntries.length} selected</span>
+                  <button type="button" disabled={busy || selectedEntries.length === 0} onClick={() => void restoreSelected()} className={`${button} bg-indigo-600 text-white hover:bg-indigo-700`}>
+                    <RotateCcw size={15} /> Restore selected
+                  </button>
+                  <button type="button" disabled={busy || selectedEntries.length === 0} onClick={() => void deleteSelected()} className={`${button} border border-red-500/40 text-red-500 hover:bg-red-500/10`}>
+                    Delete selected
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setSelectionMode(false)
+                      setSelectedIds(new Set())
+                    }}
+                    aria-label="Cancel selection"
+                    className="cursor-pointer rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <X size={16} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" disabled={busy} onClick={() => void restoreAll()} className={`${button} bg-indigo-600 text-white hover:bg-indigo-700`}>
+                    <RotateCcw size={15} /> Restore all
+                  </button>
+                  <button type="button" onClick={() => setSelectionMode(true)} className={`${button} border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}>
+                    <ListChecks size={15} /> Select items
+                  </button>
+                </>
+              )}
+              <button type="button" disabled={busy} onClick={() => void confirmEmpty()} className={`${button} border border-red-500/40 text-red-500 transition-colors hover:bg-red-500/10`}>
+                <Trash2 size={15} /> Empty Recently Deleted
+              </button>
+            </div>
           </div>
 
           {shown.length === 0 ? (
@@ -460,20 +584,30 @@ export default function Trash() {
                     ? 'bg-amber-500/10 text-amber-600 dark:text-amber-300'
                     : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                 return (
-                  <li key={entry.id} className={`group relative flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-150 dark:border-slate-800 dark:bg-slate-900 ${entry.item ? 'hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-lg focus-within:ring-4 focus-within:ring-indigo-500/30' : ''}`}>
-                    {entry.item && (
+                  <li key={entry.id} className={`group relative flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-150 dark:border-slate-800 dark:bg-slate-900 ${(entry.item || selectionMode) ? 'hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-lg focus-within:ring-4 focus-within:ring-indigo-500/30' : ''} ${selectionMode && selectedIds.has(entry.id) ? 'border-indigo-500 ring-2 ring-indigo-500/30' : ''}`}>
+                    {(entry.item || selectionMode) && (
                       <button
                         type="button"
-                        aria-label={`View details for ${entry.name}`}
-                        onClick={() => setSelectedItem(entry.item ?? null)}
+                        aria-label={selectionMode ? `${selectedIds.has(entry.id) ? 'Deselect' : 'Select'} ${entry.name}` : `View details for ${entry.name}`}
+                        aria-pressed={selectionMode ? selectedIds.has(entry.id) : undefined}
+                        onClick={() => selectionMode ? toggleSelection(entry.id) : entry.item && setSelectedItem(entry.item)}
                         className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
                       />
                     )}
-                    <div className={entry.item ? 'relative z-10 pointer-events-none flex items-start gap-3' : 'flex items-start gap-3'}>
+                    {selectionMode && (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(entry.id)}
+                        onChange={() => toggleSelection(entry.id)}
+                        aria-label={`Select ${entry.name}`}
+                        className="pointer-events-auto absolute right-4 top-4 z-20 h-4 w-4 cursor-pointer accent-indigo-600"
+                      />
+                    )}
+                    <div className={(entry.item || selectionMode) ? 'relative z-10 pointer-events-none flex items-start gap-3' : 'flex items-start gap-3'}>
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: `${entry.color}26`, color: entry.color }}>
                         <Icon size={20} />
                       </span>
-                      <div className="min-w-0">
+                      <div className={`min-w-0 ${(entry.item || selectionMode) ? 'pr-6' : ''}`}>
                         <h2 className="line-clamp-2 break-words font-bold leading-snug text-slate-900 dark:text-slate-100">
                           {entry.name}
                         </h2>
@@ -486,9 +620,9 @@ export default function Trash() {
                         </p>
                       </div>
                     </div>
-                    {entry.note && <p className={entry.item ? 'relative z-10 pointer-events-none mt-3 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400' : 'mt-3 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400'}>{entry.note}</p>}
+                    {entry.note && <p className={(entry.item || selectionMode) ? 'relative z-10 pointer-events-none mt-3 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400' : 'mt-3 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400'}>{entry.note}</p>}
 
-                    <div className={entry.item ? 'relative z-10 pointer-events-none mt-auto pt-4' : 'mt-auto pt-4'}>
+                    <div className={(entry.item || selectionMode) ? 'relative z-10 pointer-events-none mt-auto pt-4' : 'mt-auto pt-4'}>
                       <div className="mb-3 flex items-center">
                         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${urgency}`}>
                           <Clock3 size={13} />
@@ -496,10 +630,10 @@ export default function Trash() {
                         </span>
                       </div>
                       <div className="flex gap-2">
-                        <button type="button" disabled={busy} onClick={() => void restore(entry)} className={`${button} pointer-events-auto ${entry.item ? 'relative z-10' : ''} flex-1 bg-indigo-600 text-white transition-colors hover:bg-indigo-700`}>
+                        <button type="button" disabled={busy} onClick={() => void restore(entry)} className={`${button} pointer-events-auto ${(entry.item || selectionMode) ? 'relative z-10' : ''} flex-1 bg-indigo-600 text-white transition-colors hover:bg-indigo-700`}>
                           <RotateCcw size={14} /> Restore
                         </button>
-                        <button type="button" disabled={busy} onClick={() => void confirmRemove(entry)} className={`${button} pointer-events-auto ${entry.item ? 'relative z-10' : ''} border border-red-500/30 text-red-500 transition-colors hover:bg-red-500/10`}>
+                        <button type="button" disabled={busy} onClick={() => void confirmRemove(entry)} className={`${button} pointer-events-auto ${(entry.item || selectionMode) ? 'relative z-10' : ''} border border-red-500/30 text-red-500 transition-colors hover:bg-red-500/10`}>
                           Delete forever
                         </button>
                       </div>
