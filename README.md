@@ -1,8 +1,8 @@
 # Relic
 
-Relic is a private, searchable personal archive for links, notes, photos, videos and documents. It combines an account-synced web application with folders, tags, relations, file uploads, trash recovery, discovery feeds and light/dark/system themes.
+Relic is a private, searchable personal archive for links, notes, photos, videos and documents. The web application keeps a user's archive synchronized through Supabase and provides tools to save, organize, search, connect and recover items. Discover feeds surface articles from the web alongside archive search, while the responsive interface supports desktop and mobile browsers.
 
-The website is built for people who want bookmarks, ideas and documents in one place without maintenance-heavy infrastructure.
+Relic is designed to keep bookmarks, ideas and documents together without requiring users to maintain a complex filing system.
 
 ## Screenshots
 
@@ -24,66 +24,60 @@ These screenshots show the real interface in dark mode. Signed-in dashboard scre
 
 ### Archive
 
-- Save links with a normalized URL, source, preview image and extracted link metadata.
-- Write and edit text notes.
-- Upload up to 10 files to one item.
-- Support files up to 50 MB each.
+- Save web links with their URL, source, preview image and available metadata.
+- Create, edit and search text notes.
+- Attach up to 10 files to one item, with a 50 MB per-file limit.
 - Detect likely duplicate links and files before saving.
-- View file types as cards, galleries or document previews.
-- Open or download uploaded files through signed Supabase storage URLs.
+- View images and videos in galleries and preview supported documents.
+- Open or download private uploads through signed Supabase Storage URLs.
 - Copy item links and preview thumbnails.
 
 ### Organization
 
-- Create top-level folders and nested folders.
-- Give folders a custom color.
-- Assign one folder to an item.
-- Add or remove tags.
-- Rename and delete tags across the archive.
-- Hide items from Home and folders without deleting them.
-- Browse hidden items on the dedicated Hidden page.
+- Create top-level and nested folders, including from the Collections page.
+- Choose a custom folder color and sort folder views.
+- Place an item in a folder and organize it with tags.
+- Rename or remove tags across the archive.
+- Hide items from Home and folder views without deleting them; manage them on the Hidden page.
 
 ### Search and discovery
 
-- Search titles, notes, URLs, sources, tags and folder names.
-- Filter by links, notes, files, images or videos.
-- Keep recent searches in the browser.
-- Browse popular tags.
-- Discover articles from Google News, RSS sources, dev.to and Hacker News.
-- Generate Discover suggestions from archive interests.
-- Save or remove discovered articles from the Search page.
+- Search saved titles, notes, URLs, sources, tags and folder names.
+- Filter archive results by links, notes, files, images or videos.
+- Keep recent searches in the browser and browse popular tags.
+- Browse Discover categories including Movies & TV, Gaming, Music, Sports, Anime, Celebrity, Fashion, Tech, Design, Science, Business and World.
+- View a combined All feed or get For you recommendations based on terms derived from saved-item tags, titles and notes.
+- Load more Discover articles automatically while scrolling. Dev.to and Hacker News results use provider pagination where available; RSS feeds are limited to the entries their publishers provide.
+- Save or remove a discovered article from the archive using its bookmark control.
 
 ### Relations
 
-- Relate one item to multiple items.
-- Explore two-way item relationships in an interactive D3 graph.
-- Search and highlight graph nodes.
-- Filter graph nodes by item category.
-- Drag nodes and persist graph positions.
-- Reset graph arrangements.
-- Find items that have not been connected yet.
+- Relate an item to multiple other items.
+- Explore relationships in an interactive graph with search, highlighting and category filters.
+- Arrange graph nodes by dragging them; positions persist between visits.
+- Reset the graph layout and find items that are not connected yet.
 
-### Trash and account
+### Recently Deleted
 
-- Move items and folders to Recently Deleted.
-- Keep deleted items and folders for 30 days.
-- Restore or permanently delete individual items.
-- Restore or permanently delete complete folder groups.
-- Automatically purge expired items and folders.
-- Sign in by email/password or Google.
-- Request password reset emails.
-- Change or remove passwords.
-- Sign out locally without signing out the phone app.
+- Keep deleted items and folders for 30 days before automatic expiration.
+- Open a deleted item to view its details and image previews; open images in a full-screen viewer.
+- Restore or permanently delete individual items and folder groups.
+- Restore all entries or select multiple entries for bulk restore or deletion.
+
+### Accounts and appearance
+
+- Sign in with email and password or Google.
+- Register, request a password-reset email, and change or remove a password.
+- Sign out of the website without signing out of the phone app.
 - Delete an account and its associated data.
-- Select light, dark or system appearance.
+- Choose light, dark or system appearance; theme controls are available on public and authentication pages as well as in the signed-in application.
 
 ### Public pages
 
-- Landing page with product, feature and phone-app information.
+- Product landing page with feature and phone-app information.
 - Help and support center with searchable FAQ sections.
-- About page with live archive statistics.
-- Privacy policy with clear data-handling language.
-- Account, login, registration and password-reset pages.
+- About page with live archive statistics and a privacy policy.
+- Account, sign-in, registration, password-reset and recovery pages.
 
 ## Technology
 
@@ -119,7 +113,8 @@ src/
 - npm
 - A Supabase project
 - A configured Supabase database matching the application's tables
-- A public Supabase storage bucket for uploaded files
+- A private Supabase Storage bucket for uploaded files
+- The `feed` Supabase Edge Function for RSS sources used by Discover
 - Google OAuth credentials when Google sign-in is enabled
 
 ## Local setup
@@ -186,6 +181,8 @@ npx supabase functions deploy delete-account --project-ref <project-ref>
 ```
 
 The baseline migration creates tables, enums, RLS policies, profile synchronization, storage policies and the private `item-files` bucket. The two follow-up migrations add multi-file attachments and hidden items for databases created before those features existed.
+
+The `feed` Edge Function is required for browser requests to RSS publishers that do not allow cross-origin requests. It requires an authenticated user and only fetches the hosts allowlisted in `supabase/functions/feed/index.ts`. Deploy it to the same Supabase project used by the web application's environment variables. Deploying the website to Render or another static host does not deploy Supabase functions.
 
 Before applying migrations to an existing project, review the SQL and confirm that table names, bucket names and auth triggers do not conflict with current schema objects.
 
@@ -361,6 +358,8 @@ Besides the theme, the browser remembers local preferences such as:
 
 Browser preferences never replace the Supabase source of truth.
 
+Discover also remembers recently seen feed article IDs locally so category feeds can favor articles the user has not already seen.
+
 ## Soft deletion behavior
 
 Items and folders use soft deletion:
@@ -384,7 +383,7 @@ Search and Discover requests may go to:
 - Hacker News
 - Preview image hosts
 
-The items themselves are not sent during article discovery, but the browser sends requested search terms to the relevant discovery services. Production deployments should review provider policies and add server-side proxying or caching where appropriate.
+The archive itself is not uploaded to these providers for article discovery. A Discover search sends its query terms to the relevant providers. For you derives a small set of interest terms from saved-item tags, titles and notes, then uses those terms to request related articles. RSS requests that cannot be made directly from the browser go through the authenticated, host-allowlisted Supabase `feed` function. Review provider policies and the privacy policy before production use.
 
 ## Deployment
 
@@ -412,6 +411,8 @@ Examples:
 Set the Supabase environment variables in the deployment environment. Supabase redirect URLs must include the production domain and password-reset URL.
 
 For HTTPS hosting, all public URLs, OAuth redirects and preview images should use compatible protocols.
+
+Deploy the Supabase Edge Functions separately from the static website, using the same Supabase project as the production environment. In particular, Discover's RSS categories require the deployed `feed` function.
 
 ## Security
 
@@ -463,6 +464,18 @@ Check:
 - authenticated user identity
 - file count and 50 MB limit
 - CORS and network configuration
+
+### Discover categories cannot load articles
+
+The message “Couldn’t load articles” is shown when every source request for the selected feed fails. Check the browser's Network panel and confirm:
+
+- The web app's `VITE_SUPABASE_URL` points to the intended Supabase project.
+- The `feed` Edge Function is deployed to that project.
+- The user is signed in, since the function requires an authenticated request.
+- The requested publisher host and any redirect destination are allowed by `supabase/functions/feed/index.ts`.
+- Direct provider requests, such as dev.to and Hacker News, are not blocked by the browser, network or an extension.
+
+An empty but successful feed is reported separately as “No articles found.” Some RSS categories have a finite set of publisher-provided entries; automatic scrolling can only continue while sources provide more unique articles.
 
 ### TypeScript build fails
 
