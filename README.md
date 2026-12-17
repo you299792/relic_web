@@ -91,9 +91,14 @@ These screenshots show the real interface in dark mode. Signed-in dashboard scre
 - Lucide React
 - Oxlint
 
+## System architecture
+
+The website's browser application, Supabase services, data flows, security boundaries and deployment responsibilities are described in [System Architecture](docs/system-architecture.md). The diagram and documentation cover the website only.
+
 ## Project structure
 
 ```text
+docs/               Screenshots and system architecture
 src/
 ├── components/       Shared UI, dialogs, menus, forms and visual components
 │   └── landing/      Landing-page artwork and illustration components
