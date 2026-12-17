@@ -175,6 +175,121 @@ The complete schema and Edge Functions are included in this repository:
 - [`supabase/functions/delete-account/index.ts`](supabase/functions/delete-account/index.ts) - authenticated account deletion
 - [`supabase/config.toml`](supabase/config.toml) - local Supabase CLI defaults
 
+### Entity relationship diagram
+
+```mermaid
+erDiagram
+    AUTH_USERS {
+        uuid id PK
+    }
+
+    PROFILES {
+        uuid id PK
+        text display_name
+        text avatar_url
+        boolean dark_mode
+        boolean notifications
+        boolean cloud_sync_enabled
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    COLLECTIONS {
+        uuid id PK
+        uuid user_id FK
+        text name
+        text color
+        uuid parent_id FK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+        uuid deleted_with FK
+    }
+
+    ITEMS {
+        uuid id PK
+        uuid user_id FK
+        item_category category
+        item_type type
+        text title
+        text source
+        text url
+        text note
+        text image_url
+        text file_path
+        text thumbnail_path
+        text file_name
+        bigint file_size
+        text mime_type
+        jsonb attachments
+        uuid collection_id FK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+        uuid deleted_with FK
+        timestamptz hidden_at
+        tsvector search_vector
+    }
+
+    TAGS {
+        uuid id PK
+        uuid user_id FK
+        text name
+        timestamptz created_at
+    }
+
+    ITEM_TAGS {
+        uuid user_id FK
+        uuid item_id PK
+        uuid tag_id PK
+    }
+
+    ITEM_LINKS {
+        uuid id PK
+        uuid user_id FK
+        uuid from_id FK
+        uuid to_id FK
+        timestamptz created_at
+    }
+
+    GRAPH_POSITIONS {
+        uuid user_id PK
+        uuid item_id PK
+        double x
+        double y
+        timestamptz updated_at
+    }
+
+    RECENT_SEARCHES {
+        uuid id PK
+        uuid user_id FK
+        text query
+        timestamptz searched_at
+    }
+
+    AUTH_USERS ||--o| PROFILES : has
+    AUTH_USERS ||--o{ COLLECTIONS : owns
+    AUTH_USERS ||--o{ ITEMS : owns
+    AUTH_USERS ||--o{ TAGS : owns
+    AUTH_USERS ||--o{ ITEM_TAGS : assigns
+    AUTH_USERS ||--o{ ITEM_LINKS : owns
+    AUTH_USERS ||--o{ GRAPH_POSITIONS : saves
+    AUTH_USERS ||--o{ RECENT_SEARCHES : saves
+
+    COLLECTIONS o|--o{ COLLECTIONS : parent_of
+    COLLECTIONS o|--o{ COLLECTIONS : deletion_group
+    COLLECTIONS o|--o{ ITEMS : contains
+    COLLECTIONS o|--o{ ITEMS : deletion_group
+
+    ITEMS ||--o{ ITEM_TAGS : tagged_by
+    TAGS ||--o{ ITEM_TAGS : applied_to
+    ITEMS ||--o{ ITEM_LINKS : source_item
+    ITEMS ||--o{ ITEM_LINKS : target_item
+    ITEMS ||--o| GRAPH_POSITIONS : positioned_at
+```
+
+`AUTH_USERS` represents Supabase's managed `auth.users` table. `ITEM_TAGS` uses a composite primary key of `(item_id, tag_id)`, and `GRAPH_POSITIONS` uses `(user_id, item_id)`. Folder parent, collection assignment and deletion-group references are nullable. The `item_links` table stores a relationship between two items and prevents duplicate pairs regardless of direction.
+
 To apply the setup with the Supabase CLI:
 
 ```powershell
