@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { FileText, Folder, FolderPlus, Link as LinkIcon, Paperclip, Plus } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { FileText, Folder, FolderPlus, Link as LinkIcon, Paperclip, Plus, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { createFolder } from '../data/api'
@@ -28,6 +28,7 @@ export default function Folders({
   onAddingChange,
   showAddCard = true,
   formOnly = false,
+  overlayForm = false,
 }: {
   parentId: string | null
   sort?: FolderSortKey
@@ -35,6 +36,7 @@ export default function Folders({
   onAddingChange?: (adding: boolean) => void
   showAddCard?: boolean
   formOnly?: boolean
+  overlayForm?: boolean
 }) {
   const { user } = useAuth()
   const { collections, items, reload } = useLibrary()
@@ -48,11 +50,22 @@ export default function Folders({
   const [color, setColor] = useState(FOLDER_COLORS[0])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
 
   const active = activeCollections(collections)
   const folders = sortFolders(active.filter((f) => (f.parentId ?? null) === parentId), items, sort)
   // The top level gets large cards; inside a folder, subfolders stay small above its items
   const large = parentId === null
+
+  useEffect(() => {
+    if (!overlayForm || !adding) return
+    const element = dialog.current
+    if (!element) return
+    if (!element.open) element.showModal()
+    return () => {
+      if (element.open) element.close()
+    }
+  }, [adding, overlayForm])
 
   const add = async (e: FormEvent) => {
     e.preventDefault()
@@ -79,7 +92,7 @@ export default function Folders({
   }
 
   const form = (
-    <form onSubmit={add} className="h-full rounded-2xl border border-indigo-500 bg-white dark:bg-slate-900 p-4 ring-4 ring-indigo-500/20">
+    <form onSubmit={add} className={overlayForm ? 'p-6 pt-2' : 'h-full rounded-2xl border border-indigo-500 bg-white dark:bg-slate-900 p-4 ring-4 ring-indigo-500/20'}>
       <div className="flex items-center gap-3">
         <Folder size={28} color={color} fill={color} className="shrink-0" />
         <input
@@ -117,13 +130,37 @@ export default function Folders({
     </form>
   )
 
+  const overlay = overlayForm && adding ? (
+    <dialog
+      ref={dialog}
+      aria-labelledby="create-folder-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        setAdding(false)
+      }}
+      onMouseDown={(event) => event.target === event.currentTarget && setAdding(false)}
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0 shadow-2xl backdrop:bg-slate-950/40"
+    >
+      <div className="flex items-center justify-between px-6 pt-6">
+        <h2 id="create-folder-title" className="text-lg font-extrabold text-slate-900 dark:text-slate-50">Create a folder</h2>
+        <button type="button" aria-label="Close" onClick={() => setAdding(false)} className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <X size={18} />
+        </button>
+      </div>
+      {form}
+    </dialog>
+  ) : null
+
   if (formOnly) {
+    if (overlayForm) return overlay
     return adding ? <ul className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4"><li>{form}</li></ul> : null
   }
 
   return (
-    <ul className={`mb-8 grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start'}`}>
-      {folders.map((folder) => {
+    <>
+      {overlay}
+      <ul className={`mb-8 grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start'}`}>
+        {folders.map((folder) => {
         const { inside, summary } = details(folder)
         return (
           <li key={folder.id}>
@@ -168,10 +205,10 @@ export default function Folders({
             )}
           </li>
         )
-      })}
-      {(showAddCard || adding) && (
-        <li>
-          {adding ? (
+        })}
+        {(showAddCard || (adding && !overlayForm)) && (
+          <li>
+            {adding ? (
             form
           ) : large ? (
             <button type="button" onClick={() => setAdding(true)} className={`${dashed} h-full min-h-56 flex-col gap-3`}>
@@ -183,8 +220,9 @@ export default function Folders({
               <Plus size={16} /> New subfolder
             </button>
           )}
-        </li>
-      )}
-    </ul>
+          </li>
+        )}
+      </ul>
+    </>
   )
 }

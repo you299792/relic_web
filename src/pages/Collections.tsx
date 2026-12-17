@@ -73,6 +73,7 @@ export default function Collections() {
               onAddingChange={setAddingFolder}
               showAddCard={false}
               formOnly
+              overlayForm
             />
           )}
           {query ? (
@@ -84,6 +85,7 @@ export default function Collections() {
               adding={addingFolder}
               onAddingChange={setAddingFolder}
               showAddCard={false}
+              overlayForm
             />
           )}
         </>
