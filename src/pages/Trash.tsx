@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, CircleCheck, FileText, Folder, Link as LinkIcon, Paperclip, RotateCcw, Trash2, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, Clock3, FileText, Folder, Link as LinkIcon, Paperclip, RotateCcw, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Empty from '../components/Empty'
 import Page from '../components/Page'
@@ -435,14 +435,14 @@ export default function Trash() {
                 type="button"
                 aria-pressed={filter === option}
                 onClick={() => setFilter(option)}
-                className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold ${
+                className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${
                   filter === option ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {option} <span className={`ml-1 text-xs ${filter === option ? 'text-indigo-200' : 'text-slate-400'}`}>{counts[option]}</span>
               </button>
             ))}
-            <button type="button" disabled={busy} onClick={() => void confirmEmpty()} className={`${button} ml-auto border border-red-500/40 text-red-500 hover:bg-red-500/10`}>
+            <button type="button" disabled={busy} onClick={() => void confirmEmpty()} className={`${button} ml-auto border border-red-500/40 text-red-500 transition-colors hover:bg-red-500/10`}>
               <Trash2 size={15} /> Empty Recently Deleted
             </button>
           </div>
@@ -454,10 +454,13 @@ export default function Trash() {
               {shown.map((entry) => {
                 const days = daysLeft(entry.deletedAt, now)
                 const Icon = entry.category ? (TYPES[entry.category] ?? TYPES.note).icon : Folder
-                // Redder as the day it goes for good gets closer
-                const urgency = days <= 3 ? { bar: 'bg-red-500', text: 'text-red-500' } : days <= 7 ? { bar: 'bg-amber-500', text: 'text-amber-500' } : { bar: 'bg-slate-400', text: 'text-slate-400' }
+                const urgency = days <= 3
+                  ? 'bg-red-500/10 text-red-500'
+                  : days <= 7
+                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-300'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                 return (
-                  <li key={entry.id} className="group relative flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+                  <li key={entry.id} className={`group relative flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-150 dark:border-slate-800 dark:bg-slate-900 ${entry.item ? 'hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-lg focus-within:ring-4 focus-within:ring-indigo-500/30' : ''}`}>
                     {entry.item && (
                       <button
                         type="button"
@@ -474,21 +477,29 @@ export default function Trash() {
                         <h2 className="line-clamp-2 break-words font-bold leading-snug text-slate-900 dark:text-slate-100">
                           {entry.name}
                         </h2>
-                        <p className="mt-0.5 text-xs font-semibold text-slate-400">{entry.detail} · deleted {formatSavedAt(entry.deletedAt).replace(/^(Just|Yesterday)/, (word) => word.toLowerCase())}</p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {entry.category && <span className="font-bold" style={{ color: entry.color }}>{entry.detail}</span>}
+                          {entry.category && <span className="mx-1.5">·</span>}
+                          {!entry.category && <span className="font-semibold">{entry.detail}</span>}
+                          {!entry.category && <span className="mx-1.5">·</span>}
+                          Deleted {formatSavedAt(entry.deletedAt).replace(/^(Just|Yesterday)/, (word) => word.toLowerCase())}
+                        </p>
                       </div>
                     </div>
                     {entry.note && <p className={entry.item ? 'relative z-10 pointer-events-none mt-3 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400' : 'mt-3 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400'}>{entry.note}</p>}
 
                     <div className={entry.item ? 'relative z-10 pointer-events-none mt-auto pt-4' : 'mt-auto pt-4'}>
-                      <p className={`mb-1.5 text-xs font-bold ${urgency.text}`}>{days} {days === 1 ? 'day' : 'days'} left</p>
-                      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                        <div className={`h-full rounded-full ${urgency.bar}`} style={{ width: `${(days / RETENTION_DAYS) * 100}%` }} />
+                      <div className="mb-3 flex items-center">
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${urgency}`}>
+                          <Clock3 size={13} />
+                          {days} {days === 1 ? 'day' : 'days'} left
+                        </span>
                       </div>
-                      <div className="mt-4 flex gap-2">
-                        <button type="button" disabled={busy} onClick={() => void restore(entry)} className={`${button} pointer-events-auto ${entry.item ? 'relative z-10' : ''} flex-1 bg-indigo-600 text-white hover:bg-indigo-700`}>
+                      <div className="flex gap-2">
+                        <button type="button" disabled={busy} onClick={() => void restore(entry)} className={`${button} pointer-events-auto ${entry.item ? 'relative z-10' : ''} flex-1 bg-indigo-600 text-white transition-colors hover:bg-indigo-700`}>
                           <RotateCcw size={14} /> Restore
                         </button>
-                        <button type="button" disabled={busy} onClick={() => void confirmRemove(entry)} className={`${button} pointer-events-auto ${entry.item ? 'relative z-10' : ''} text-red-500 hover:bg-red-500/10`}>
+                        <button type="button" disabled={busy} onClick={() => void confirmRemove(entry)} className={`${button} pointer-events-auto ${entry.item ? 'relative z-10' : ''} border border-red-500/30 text-red-500 transition-colors hover:bg-red-500/10`}>
                           Delete forever
                         </button>
                       </div>
