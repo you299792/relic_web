@@ -21,10 +21,29 @@ const dashed =
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /** The folders directly inside `parentId`, with a way to add another. */
-export default function Folders({ parentId, sort = 'name-asc' }: { parentId: string | null; sort?: FolderSortKey }) {
+export default function Folders({
+  parentId,
+  sort = 'name-asc',
+  adding: controlledAdding,
+  onAddingChange,
+  showAddCard = true,
+  formOnly = false,
+}: {
+  parentId: string | null
+  sort?: FolderSortKey
+  adding?: boolean
+  onAddingChange?: (adding: boolean) => void
+  showAddCard?: boolean
+  formOnly?: boolean
+}) {
   const { user } = useAuth()
   const { collections, items, reload } = useLibrary()
-  const [adding, setAdding] = useState(false)
+  const [localAdding, setLocalAdding] = useState(false)
+  const adding = controlledAdding ?? localAdding
+  const setAdding = (value: boolean) => {
+    if (controlledAdding === undefined) setLocalAdding(value)
+    onAddingChange?.(value)
+  }
   const [name, setName] = useState('')
   const [color, setColor] = useState(FOLDER_COLORS[0])
   const [error, setError] = useState<string | null>(null)
@@ -98,6 +117,10 @@ export default function Folders({ parentId, sort = 'name-asc' }: { parentId: str
     </form>
   )
 
+  if (formOnly) {
+    return adding ? <ul className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4"><li>{form}</li></ul> : null
+  }
+
   return (
     <ul className={`mb-8 grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start'}`}>
       {folders.map((folder) => {
@@ -146,20 +169,22 @@ export default function Folders({ parentId, sort = 'name-asc' }: { parentId: str
           </li>
         )
       })}
-      <li>
-        {adding ? (
-          form
-        ) : large ? (
-          <button type="button" onClick={() => setAdding(true)} className={`${dashed} h-full min-h-56 flex-col gap-3`}>
-            <FolderPlus size={34} />
-            New folder
-          </button>
-        ) : (
-          <button type="button" onClick={() => setAdding(true)} className={`${dashed} h-[4.375rem] gap-2 text-sm`}>
-            <Plus size={16} /> New subfolder
-          </button>
-        )}
-      </li>
+      {(showAddCard || adding) && (
+        <li>
+          {adding ? (
+            form
+          ) : large ? (
+            <button type="button" onClick={() => setAdding(true)} className={`${dashed} h-full min-h-56 flex-col gap-3`}>
+              <FolderPlus size={34} />
+              New folder
+            </button>
+          ) : (
+            <button type="button" onClick={() => setAdding(true)} className={`${dashed} h-[4.375rem] gap-2 text-sm`}>
+              <Plus size={16} /> New subfolder
+            </button>
+          )}
+        </li>
+      )}
     </ul>
   )
 }
