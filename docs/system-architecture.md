@@ -87,6 +87,8 @@ The pages and components are organized by user-facing area:
 - **Recovery:** hidden items and Recently Deleted.
 - **Account and public information:** account settings, help, about and privacy.
 
+The shared item grid supports selecting all currently displayed results and applying batch move, hide/unhide, and soft-delete actions.
+
 ### Data and service modules
 
 The browser-side data layer is under `src/data/`, `src/services/` and `src/lib/`.

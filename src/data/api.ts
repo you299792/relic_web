@@ -251,18 +251,29 @@ export async function updateItemFiles(userId: string, item: RelicItem, kept: Att
   }
 }
 
-/** Puts several items in a folder at once. */
-export async function moveItems(ids: string[], collectionId: string) {
+/** Puts several items in a folder at once, or removes them from their folders. */
+export async function moveItems(ids: string[], collectionId: string | null) {
+  if (ids.length === 0) return
   check((await supabase.from('items').update({ collection_id: collectionId }).in('id', ids)).error)
 }
 
+export async function setHiddenItems(ids: string[], hidden: boolean) {
+  if (ids.length === 0) return
+  check((await supabase.from('items').update({ hidden_at: hidden ? new Date().toISOString() : null }).in('id', ids)).error)
+}
+
 export async function setHidden(id: string, hidden: boolean) {
-  check((await supabase.from('items').update({ hidden_at: hidden ? new Date().toISOString() : null }).eq('id', id)).error)
+  await setHiddenItems([id], hidden)
 }
 
 /** Moves an item to Recently Deleted. */
+export async function trashItems(ids: string[]) {
+  if (ids.length === 0) return
+  check((await supabase.from('items').update({ deleted_at: new Date().toISOString() }).in('id', ids)).error)
+}
+
 export async function trashItem(id: string) {
-  check((await supabase.from('items').update({ deleted_at: new Date().toISOString() }).eq('id', id)).error)
+  await trashItems([id])
 }
 
 export async function createFolder(userId: string, name: string, color: string, parentId: string | null = null) {

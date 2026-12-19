@@ -9,6 +9,7 @@ import { activeCollections, isDeleted } from '../utils/trash'
 import { toWebUrl } from '../utils/url'
 import Empty from './Empty'
 import ItemMenu from './ItemMenu'
+import ItemSelectionControls from './ItemSelectionControls'
 
 /** What sets the three kinds of card apart. */
 const TYPES = {
@@ -121,7 +122,19 @@ export type Layout = 'grid' | 'list'
 /** In a list the picture stands beside the words, and takes their height. */
 const SIDE = 'shrink-0 sm:relative sm:w-48 sm:min-h-36 sm:*:absolute sm:*:inset-0 sm:*:h-full sm:*:max-h-none sm:*:w-full'
 
-export function ItemCard({ item, layout = 'grid', controls = true }: { item: RelicItem; layout?: Layout; controls?: boolean }) {
+export function ItemCard({
+  item,
+  layout = 'grid',
+  controls = true,
+  selected = false,
+  onToggleSelection,
+}: {
+  item: RelicItem
+  layout?: Layout
+  controls?: boolean
+  selected?: boolean
+  onToggleSelection?: () => void
+}) {
   const { items, collections, links } = useLibrary()
   const type = TYPES[item.category] ?? TYPES.note
   const Icon = type.icon
@@ -168,8 +181,43 @@ export function ItemCard({ item, layout = 'grid', controls = true }: { item: Rel
 
   return (
     <li
-      className={`${list ? 'sm:flex' : ''} group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 has-aria-expanded:ring-4 has-aria-expanded:ring-indigo-500/40 ${type.card}`}
+      onClickCapture={
+        onToggleSelection
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest('[data-item-details-link]')) event.preventDefault()
+            }
+          : undefined
+      }
+      onClick={
+        onToggleSelection
+          ? (event) => {
+              const target = event.target
+              if (target instanceof Element && target.closest('button, a, input, select') && !target.closest('[data-item-details-link]')) return
+              onToggleSelection()
+            }
+          : undefined
+      }
+      className={`${list ? 'sm:flex' : ''} group relative mb-4 break-inside-avoid overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-xl has-[h2_a:focus-visible]:ring-4 has-[h2_a:focus-visible]:ring-indigo-500/40 has-aria-expanded:ring-4 has-aria-expanded:ring-indigo-500/40 ${type.card} ${selected ? 'border-indigo-500 ring-2 ring-indigo-500/50' : ''}`}
     >
+      {onToggleSelection && (
+        <button
+          type="button"
+          aria-label={`${selected ? 'Deselect' : 'Select'} ${item.title}`}
+          aria-pressed={selected}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onToggleSelection()
+          }}
+          className={`absolute top-2 left-2 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border shadow-md transition ${
+            selected
+              ? 'border-indigo-600 bg-indigo-600 text-white'
+              : 'border-slate-300 dark:border-slate-600 bg-white/95 dark:bg-slate-800/95 text-slate-500 hover:border-indigo-500 hover:text-indigo-500'
+          }`}
+        >
+          {selected && <Check size={17} />}
+        </button>
+      )}
       {media && (list ? <div className={SIDE}>{media}</div> : media)}
       <div className="min-w-0 flex-1 p-4">
         <p className={`flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 ${room}`}>
@@ -181,7 +229,7 @@ export function ItemCard({ item, layout = 'grid', controls = true }: { item: Rel
         </p>
         <h2 className="mt-2.5 break-words font-bold leading-snug text-slate-900 dark:text-slate-100">
           {/* Stretched over the whole card; the other controls sit above it */}
-          <Link to={`/items/${item.id}`} className="outline-none after:absolute after:inset-0">
+          <Link to={`/items/${item.id}`} data-item-details-link className="outline-none after:absolute after:inset-0">
             {item.title}
           </Link>
         </h2>
@@ -237,14 +285,57 @@ export function ItemCard({ item, layout = 'grid', controls = true }: { item: Rel
   )
 }
 
-export default function ItemGrid({ items, empty, layout = 'grid' }: { items: RelicItem[]; empty: string; layout?: Layout }) {
+function ItemGridContents({ items, empty, layout = 'grid' }: { items: RelicItem[]; empty: string; layout?: Layout }) {
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [selectionBusy, setSelectionBusy] = useState(false)
+
+  const toggleItem = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelection = () => {
+    setSelecting((current) => !current)
+    setSelectedIds(new Set())
+  }
+
+  const selectAll = () => setSelectedIds((current) => current.size === items.length ? new Set() : new Set(items.map((item) => item.id)))
+  const clearSelection = () => setSelectedIds(new Set())
+
   if (items.length === 0) return empty ? <Empty>{empty}</Empty> : null
   // Columns, so cards of different heights sit closely together
   return (
-    <ul className={layout === 'list' ? 'mx-auto max-w-4xl pt-0.5' : 'columns-[15rem] gap-4 pt-0.5'}>
-      {items.map((item) => (
-        <ItemCard key={item.id} item={item} layout={layout} />
-      ))}
-    </ul>
+    <>
+      <ItemSelectionControls
+        items={items}
+        selectedIds={selectedIds}
+        selecting={selecting}
+        onBusyChange={setSelectionBusy}
+        onToggleSelection={toggleSelection}
+        onSelectAll={selectAll}
+        onClear={clearSelection}
+      />
+      <ul className={layout === 'list' ? 'mx-auto max-w-4xl pt-0.5' : 'columns-[15rem] gap-4 pt-0.5'}>
+        {items.map((item) => (
+          <ItemCard
+            key={item.id}
+            item={item}
+            layout={layout}
+            selected={selectedIds.has(item.id)}
+            onToggleSelection={selecting && !selectionBusy ? () => toggleItem(item.id) : undefined}
+          />
+        ))}
+      </ul>
+    </>
   )
+}
+
+export default function ItemGrid(props: { items: RelicItem[]; empty: string; layout?: Layout }) {
+  const key = props.items.map((item) => item.id).sort().join(',')
+  return <ItemGridContents key={key} {...props} />
 }
